@@ -2,7 +2,7 @@
 
 A modular, production-ready Retrieval-Augmented Generation (RAG) system built with **Node.js, Express, and TypeScript**.
 
-Supports swappable LLM & embedding providers (**Google Gemini** & **Ollama Local**) and swappable vector databases (**LanceDB**, **Qdrant**, and **Embedded Local Store**) with real-time Server-Sent Events (SSE) streaming answers and citation tracking.
+Supports swappable LLM & embedding providers (**Google Gemini** & **Ollama Local**) and swappable vector databases (**Local Persistent Store** and **Qdrant**) with real-time Server-Sent Events (SSE) streaming answers and citation tracking.
 
 ---
 
@@ -11,17 +11,16 @@ Supports swappable LLM & embedding providers (**Google Gemini** & **Ollama Local
 - **Multi-Provider LLM & Embeddings**:
   - **Google Gemini SDK**: Powered by `gemini-1.5-flash` and `text-embedding-004`.
   - **Ollama (Local)**: 100% offline and free using `llama3.2` and `nomic-embed-text`.
-- **Multi-Store Vector Search**:
-  - **LanceDB**: High-performance embedded vector database with persistent disk storage.
-  - **Qdrant**: Enterprise-grade vector database via `@qdrant/js-client-rest` (local or cloud).
-  - **Zero-Setup Local Store**: Built-in JSON persistent vector store with exact cosine similarity (ideal when Windows App Control or Docker is not available).
+- **Dual Vector Search**:
+  - **Zero-Setup Local Store**: Built-in JSON persistent vector store with exact cosine similarity (100% reliable, zero infrastructure required).
+  - **Qdrant**: Enterprise vector database via Docker Compose (`docker-compose.yml`) and `@qdrant/js-client-rest`.
 - **Document Ingestion Engine**:
   - Parses `.pdf`, `.md`, `.txt`, `.json`, and `.csv`.
   - Recursive character text chunking with configurable chunk size and sliding window overlap.
 - **Interactive Single-Page Demo UI**:
   - Drag-and-drop document upload with chunking feedback.
   - Document library with delete & refresh actions.
-  - Real-time provider switcher (toggle Gemini vs Ollama and LanceDB vs Qdrant on the fly).
+  - Real-time provider switcher (toggle Gemini vs Ollama and Local vs Qdrant on the fly).
   - Streaming typewriter chat with expandable **"Sources & Citations"** drawer showing match confidence and text snippets.
 
 ---
@@ -50,7 +49,6 @@ Supports swappable LLM & embedding providers (**Google Gemini** & **Ollama Local
 │   │   │   ├── ollama.provider.ts# Ollama local chat & embedding implementation
 │   │   │   └── index.ts          # Provider factory and health checker
 │   │   ├── vectorstore/
-│   │   │   ├── lancedb.store.ts  # LanceDB vector adapter with graceful fallback
 │   │   │   ├── qdrant.store.ts   # Qdrant client adapter
 │   │   │   ├── local.store.ts    # Embedded persistent cosine similarity engine
 │   │   │   └── index.ts          # Vector store registry
@@ -154,17 +152,17 @@ npx tsx tests/pipeline.test.ts
 - `POST /api/documents/upload`
   - Body: `multipart/form-data` with `file`, optional `llmProvider`, `vectorStore`.
   - Extracts text, chunks with overlap, embeds, and indexes into the selected vector database.
-- `GET /api/documents?vectorStore=lancedb`
+- `GET /api/documents?vectorStore=local`
   - Lists indexed documents, chunk counts, and total size.
-- `DELETE /api/documents/:documentId?vectorStore=lancedb`
+- `DELETE /api/documents/:documentId?vectorStore=local`
   - Removes a document and all its chunks from the vector store.
 
 ### Search & Streaming Chat
 - `POST /api/query/search`
-  - Body: `{ "query": "What are the server specs?", "topK": 4, "vectorStore": "lancedb" }`
+  - Body: `{ "query": "What are the server specs?", "topK": 4, "vectorStore": "local" }`
   - Returns raw retrieved chunks and cosine similarity scores.
 - `POST /api/query/chat` (Server-Sent Events)
-  - Body: `{ "question": "Summarize the vacation policy", "llmProvider": "gemini", "vectorStore": "lancedb" }`
+  - Body: `{ "question": "Summarize the vacation policy", "llmProvider": "ollama", "vectorStore": "local" }`
   - Streams SSE events:
     - `event: init` — Request metadata.
     - `event: citations` — Matching source document chunks with confidence scores.
@@ -173,7 +171,7 @@ npx tsx tests/pipeline.test.ts
 
 ### System Diagnostics
 - `GET /api/status`
-  - Returns connection and readiness health for Gemini, Ollama, LanceDB, and Qdrant.
+  - Returns connection and readiness health for Gemini, Ollama, and Qdrant.
 
 ---
 
