@@ -37,13 +37,16 @@ body {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  max-height: 100vh;
   max-width: 1600px;
   margin: 0 auto;
   width: 100%;
+  overflow: hidden;
 }
 
 /* Header */
 .app-header {
+  flex-shrink: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -143,6 +146,7 @@ select:focus {
 
 /* Status Banner */
 .status-banner {
+  flex-shrink: 0;
   background-color: rgba(31, 41, 55, 0.6);
   padding: 8px 24px;
   border-bottom: 1px solid rgba(45, 55, 72, 0.5);
@@ -184,6 +188,7 @@ select:focus {
   display: grid;
   grid-template-columns: 380px 1fr;
   flex: 1;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -195,6 +200,7 @@ select:focus {
   flex-direction: column;
   gap: 20px;
   padding: 20px;
+  min-height: 0;
   overflow-y: auto;
 }
 
@@ -358,10 +364,13 @@ select:focus {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 0;
+  overflow: hidden;
   background-color: #0b0f19;
 }
 
 .chat-header {
+  flex-shrink: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -402,11 +411,14 @@ select:focus {
 /* Chat History */
 .chat-history {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 24px;
   display: flex;
   flex-direction: column;
   gap: 20px;
+  scroll-behavior: smooth;
 }
 
 .message {
@@ -528,6 +540,7 @@ select:focus {
 
 /* Chat Input */
 .chat-form {
+  flex-shrink: 0;
   padding: 16px 24px;
   background-color: var(--surface-color);
   border-top: 1px solid var(--card-border);
@@ -586,4 +599,23 @@ select:focus {
     border-bottom: 1px solid var(--card-border);
     max-height: 300px;
   }
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0d1424;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2d3748;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #4b5563;
 }
