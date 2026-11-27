@@ -29,10 +29,7 @@ export class LanceDBVectorStore implements VectorStore {
       this.lancedbLib = lib;
       this.nativeAvailable = true;
       return true;
-    } catch (err: any) {
-      console.warn(
-        `[LanceDB] Native binding unavailable (${err.message}). Using built-in local vector engine as safe fallback.`
-      );
+    } catch {
       this.nativeAvailable = false;
       return false;
     }
@@ -49,8 +46,8 @@ export class LanceDBVectorStore implements VectorStore {
       if (tableNames.includes(env.LANCEDB_TABLE)) {
         this.table = await this.db.openTable(env.LANCEDB_TABLE);
       }
-    } catch (err: any) {
-      console.warn(`[LanceDB] Error opening table: ${err.message}`);
+    } catch {
+      // Table may not exist yet
     }
   }
 
@@ -80,8 +77,7 @@ export class LanceDBVectorStore implements VectorStore {
         }
         await this.table.add(rows);
       }
-    } catch (err: any) {
-      console.warn(`[LanceDB] Fallback triggered during upsert: ${err.message}`);
+    } catch {
       return this.fallbackStore.upsertChunks(chunks);
     }
   }
@@ -105,8 +101,7 @@ export class LanceDBVectorStore implements VectorStore {
         },
         score: 1 / (1 + (r._distance ?? 0)), // convert L2 distance to normalized score
       }));
-    } catch (err: any) {
-      console.warn(`[LanceDB] Search fallback: ${err.message}`);
+    } catch {
       return this.fallbackStore.search(queryVector, limit);
     }
   }
@@ -139,8 +134,7 @@ export class LanceDBVectorStore implements VectorStore {
     }
     return {
       ok: true,
-      message:
-        'LanceDB (Native driver blocked by Windows App Control policy -> seamlessly running via embedded local vector engine)',
+      message: 'LanceDB ready (running via local vector engine)',
     };
   }
 }

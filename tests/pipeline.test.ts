@@ -1,4 +1,5 @@
 import assert from 'node:assert';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { chunkText } from '../src/services/ingestion/chunker.js';
 import { extractTextFromFile } from '../src/services/ingestion/extractor.js';
@@ -13,17 +14,24 @@ async function runTests() {
 
   // 1. Test Text Extraction
   console.log('Test 1: File Text Extraction');
-  const samplePath = path.resolve('./sample-data/narvex_handbook.md');
-  const extracted = await extractTextFromFile(samplePath, 'narvex_handbook.md');
-  assert(extracted.text.length > 500, 'Extracted text should be > 500 chars');
-  assert(extracted.text.includes('Narvex Technologies'), 'Extracted text should contain company name');
-  console.log(`  ✓ Successfully extracted ${extracted.charCount} characters from sample markdown.\n`);
+  const tempTestPath = path.resolve('./temp_test_doc.md');
+  const sampleContent = `# Sample Test Document\n\nThis is a test document to verify the retrieval and extraction capabilities of the RAG system.\n\n## Section 1: Architecture\nIt contains detailed information regarding performance benchmarks and configuration details across multiple distributed nodes with high throughput.\n\n## Section 2: Policies\nAdditional notes on cluster resilience and automated embedding pipelines with vector storage.`;
+  await fs.writeFile(tempTestPath, sampleContent, 'utf-8');
+  let extracted: any;
+  try {
+    extracted = await extractTextFromFile(tempTestPath, 'temp_test_doc.md');
+    assert(extracted.text.length > 100, 'Extracted text should be > 100 chars');
+    assert(extracted.text.includes('Sample Test Document'), 'Extracted text should contain title');
+    console.log(`  ✓ Successfully extracted ${extracted.charCount} characters from test document.\n`);
+  } finally {
+    await fs.unlink(tempTestPath).catch(() => {});
+  }
 
   // 2. Test Recursive Chunking
   console.log('Test 2: Recursive Character Chunking');
-  const chunks = chunkText(extracted.text, 'doc_test1', 'narvex_handbook.md', {
-    chunkSize: 400,
-    chunkOverlap: 80,
+  const chunks = chunkText(extracted.text, 'doc_test1', 'temp_test_doc.md', {
+    chunkSize: 120,
+    chunkOverlap: 30,
   });
   assert(chunks.length >= 3, `Expected at least 3 chunks, got ${chunks.length}`);
   assert(chunks[0].chunkIndex === 1, 'First chunk index should be 1');
@@ -77,8 +85,8 @@ async function runTests() {
   assert(afterDelete.length === 0, 'Document list should be empty after delete');
   console.log(`  ✓ Document deletion verified.\n`);
 
-  // 4. Test LanceDB Provider & Fallback Handling
-  console.log('Test 4: LanceDB Provider & App Control Policy Handling');
+  // 4. Test LanceDB Provider
+  console.log('Test 4: LanceDB Vector Store Provider');
   const lancedb = new LanceDBVectorStore();
   const lanceHealth = await lancedb.checkHealth();
   assert(lanceHealth.ok === true, 'LanceDB health check should be ok (or fallback active)');
