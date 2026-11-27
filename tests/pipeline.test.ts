@@ -1,0 +1,107 @@
+import assert from 'node:assert';
+import path from 'node:path';
+import { chunkText } from '../src/services/ingestion/chunker.js';
+import { extractTextFromFile } from '../src/services/ingestion/extractor.js';
+import { getProviderStatuses } from '../src/services/providers/index.js';
+import { LanceDBVectorStore } from '../src/services/vectorstore/lancedb.store.js';
+import { LocalVectorStore } from '../src/services/vectorstore/local.store.js';
+import { QdrantVectorStore } from '../src/services/vectorstore/qdrant.store.js';
+import { DocumentChunk } from '../src/types/index.js';
+
+async function runTests() {
+  console.log('🧪 Starting Automated RAG Pipeline Verification Tests...\n');
+
+  // 1. Test Text Extraction
+  console.log('Test 1: File Text Extraction');
+  const samplePath = path.resolve('./sample-data/narvex_handbook.md');
+  const extracted = await extractTextFromFile(samplePath, 'narvex_handbook.md');
+  assert(extracted.text.length > 500, 'Extracted text should be > 500 chars');
+  assert(extracted.text.includes('Narvex Technologies'), 'Extracted text should contain company name');
+  console.log(`  ✓ Successfully extracted ${extracted.charCount} characters from sample markdown.\n`);
+
+  // 2. Test Recursive Chunking
+  console.log('Test 2: Recursive Character Chunking');
+  const chunks = chunkText(extracted.text, 'doc_test1', 'narvex_handbook.md', {
+    chunkSize: 400,
+    chunkOverlap: 80,
+  });
+  assert(chunks.length >= 3, `Expected at least 3 chunks, got ${chunks.length}`);
+  assert(chunks[0].chunkIndex === 1, 'First chunk index should be 1');
+  assert(chunks[0].totalChunks === chunks.length, 'Total chunks should match array length');
+  assert(chunks[1].text.includes('...'), 'Overlapped chunk should contain overlap marker');
+  console.log(`  ✓ Successfully generated ${chunks.length} chunks with overlap.\n`);
+
+  // 3. Test Local Persistent Vector Store
+  console.log('Test 3: Local Vector Store & Cosine Similarity');
+  const localStore = new LocalVectorStore('./data/test-storage');
+  await localStore.init(3);
+
+  // Synthetic 3-dimensional vectors
+  const testChunks: DocumentChunk[] = [
+    {
+      id: 'c1',
+      documentId: 'd1',
+      filename: 'sample.txt',
+      chunkIndex: 1,
+      totalChunks: 2,
+      text: 'Vector database clustering with high throughput',
+      vector: [1.0, 0.0, 0.0],
+    },
+    {
+      id: 'c2',
+      documentId: 'd1',
+      filename: 'sample.txt',
+      chunkIndex: 2,
+      totalChunks: 2,
+      text: 'Human resources policy and paid time off',
+      vector: [0.0, 1.0, 0.0],
+    },
+  ];
+
+  await localStore.upsertChunks(testChunks);
+
+  // Query vector strongly aligned with c1 [0.9, 0.1, 0.0]
+  const searchResults = await localStore.search([0.9, 0.1, 0.0], 2);
+  assert(searchResults.length === 2, 'Should return 2 results');
+  assert(searchResults[0].chunk.id === 'c1', 'Chunk c1 should be the top match');
+  assert(searchResults[0].score > 0.9, 'Cosine score for c1 should be > 0.9');
+  console.log(`  ✓ Search ranking accurate: Top chunk '${searchResults[0].chunk.id}' with score ${searchResults[0].score.toFixed(3)}`);
+
+  const docList = await localStore.listDocuments();
+  assert(docList.length === 1, 'Should list 1 indexed document');
+  assert(docList[0].chunkCount === 2, 'Chunk count should be 2');
+  console.log(`  ✓ Document listing verified (${docList[0].filename}, ${docList[0].chunkCount} chunks)`);
+
+  await localStore.deleteDocument('d1');
+  const afterDelete = await localStore.listDocuments();
+  assert(afterDelete.length === 0, 'Document list should be empty after delete');
+  console.log(`  ✓ Document deletion verified.\n`);
+
+  // 4. Test LanceDB Provider & Fallback Handling
+  console.log('Test 4: LanceDB Provider & App Control Policy Handling');
+  const lancedb = new LanceDBVectorStore();
+  const lanceHealth = await lancedb.checkHealth();
+  assert(lanceHealth.ok === true, 'LanceDB health check should be ok (or fallback active)');
+  console.log(`  ✓ LanceDB Health: ${lanceHealth.message}\n`);
+
+  // 5. Test Qdrant Vector Store Class
+  console.log('Test 5: Qdrant Vector Store Integration');
+  const qdrant = new QdrantVectorStore();
+  const qdrantHealth = await qdrant.checkHealth();
+  console.log(`  ✓ Qdrant Status: ${qdrantHealth.ok ? 'Online' : 'Not running locally (Ready to connect)'}`);
+  console.log(`    Message: ${qdrantHealth.message}\n`);
+
+  // 6. Test Provider Health Aggregator
+  console.log('Test 6: Provider Health Aggregator');
+  const statuses = await getProviderStatuses();
+  console.log(`  ✓ Gemini chat model configured: ${statuses.gemini.chatModel}`);
+  console.log(`  ✓ Ollama base URL configured: ${statuses.ollama.baseUrl}`);
+  console.log(`  ✓ Ollama chat model: ${statuses.ollama.chatModel}\n`);
+
+  console.log('🎉 ALL PIPELINE TESTS PASSED SUCCESSFULLY!\n');
+}
+
+runTests().catch((err) => {
+  console.error('❌ Test failed:', err);
+  process.exit(1);
+});

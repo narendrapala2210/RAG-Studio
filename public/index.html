@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RAG Studio Demo (Node.js + Express + TypeScript)</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo-area">
+        <div class="logo-icon">⚡</div>
+        <div>
+          <h1>RAG Demo Studio</h1>
+          <p class="subtitle">Node.js • Express • TypeScript • Multi-Provider Architecture</p>
+        </div>
+      </div>
+      
+      <!-- Provider Selectors -->
+      <div class="provider-controls">
+        <div class="control-group">
+          <label for="llmSelect">LLM & Embeddings</label>
+          <select id="llmSelect">
+            <option value="ollama" selected>Ollama Local (Llama 3.2)</option>
+            <option value="gemini">Google Gemini (Gemini 1.5 Flash)</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label for="vectorStoreSelect">Vector Database</label>
+          <select id="vectorStoreSelect">
+            <option value="local" selected>Local Persistent Store (Zero-setup)</option>
+            <option value="qdrant">Qdrant (Docker Compose)</option>
+            <option value="lancedb">LanceDB (Embedded)</option>
+          </select>
+        </div>
+        <button id="refreshStatusBtn" class="icon-btn" title="Check Provider Connections">🔄</button>
+      </div>
+    </header>
+
+    <!-- Provider Status Banner -->
+    <div id="statusBanner" class="status-banner">
+      <div class="status-item" id="llmStatusPill">
+        <span class="dot"></span>
+        <span class="status-label">LLM: Checking...</span>
+      </div>
+      <div class="status-item" id="vectorStatusPill">
+        <span class="dot"></span>
+        <span class="status-label">Vector Store: Checking...</span>
+      </div>
+    </div>
+
+    <!-- Main Grid -->
+    <main class="main-layout">
+      <!-- Left Sidebar: Document Management -->
+      <aside class="sidebar">
+        <!-- Upload Card -->
+        <section class="card upload-card">
+          <h2>📄 Ingest Document</h2>
+          <p class="card-desc">Upload PDF, TXT, MD, or JSON to chunk, embed, and index.</p>
+          
+          <div id="dropzone" class="dropzone">
+            <div class="dropzone-content">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              <p><strong>Drag & drop file here</strong></p>
+              <span>or click to browse (.pdf, .txt, .md, .json)</span>
+            </div>
+            <input type="file" id="fileInput" accept=".pdf,.txt,.md,.markdown,.json,.csv" hidden />
+          </div>
+
+          <div id="uploadFeedback" class="upload-feedback hidden">
+            <div class="spinner"></div>
+            <span id="uploadFeedbackText">Uploading and generating embeddings...</span>
+          </div>
+        </section>
+
+        <!-- Document Library -->
+        <section class="card library-card">
+          <div class="library-header">
+            <h2>📚 Knowledge Base</h2>
+            <button id="refreshDocsBtn" class="text-btn">Refresh</button>
+          </div>
+          <div id="documentList" class="document-list">
+            <div class="empty-state">No documents indexed in this vector store yet.</div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Right Area: Chat & Citations -->
+      <section class="chat-section">
+        <div class="chat-header">
+          <h2>💬 RAG Query & Chat</h2>
+          <div class="suggestions">
+            <button class="chip" data-query="Summarize the key points in the uploaded documents.">💡 Summarize</button>
+            <button class="chip" data-query="What are the main technical recommendations?">🔍 Recommendations</button>
+            <button class="chip" data-query="Explain the architecture step by step.">📐 Architecture</button>
+          </div>
+        </div>
+
+        <!-- Chat Messages -->
+        <div id="chatHistory" class="chat-history">
+          <div class="message assistant-message">
+            <div class="message-avatar">🤖</div>
+            <div class="message-content">
+              <p>Hello! Welcome to the <strong>RAG Demo Studio</strong>.</p>
+              <p>1. Upload a document using the left panel (or pick an existing indexed document).<br>
+                 2. Ask any question in natural language.<br>
+                 3. Watch real-time streaming answers with exact source citations and similarity scores!</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chat Input Form -->
+        <form id="chatForm" class="chat-form">
+          <textarea
+            id="queryInput"
+            rows="2"
+            placeholder="Ask a question about your uploaded documents..."
+            required
+          ></textarea>
+          <button type="submit" id="sendBtn" class="send-btn">
+            <span>Send</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

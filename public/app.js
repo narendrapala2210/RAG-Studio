@@ -1,0 +1,356 @@
+// State (Default: 100% Local with Ollama & Embedded Store)
+let selectedLLM = 'ollama';
+let selectedVectorStore = 'local';
+let isStreaming = false;
+
+// DOM Elements
+const llmSelect = document.getElementById('llmSelect');
+const vectorStoreSelect = document.getElementById('vectorStoreSelect');
+const refreshStatusBtn = document.getElementById('refreshStatusBtn');
+const llmStatusPill = document.getElementById('llmStatusPill');
+const vectorStatusPill = document.getElementById('vectorStatusPill');
+
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const uploadFeedback = document.getElementById('uploadFeedback');
+const uploadFeedbackText = document.getElementById('uploadFeedbackText');
+
+const documentList = document.getElementById('documentList');
+const refreshDocsBtn = document.getElementById('refreshDocsBtn');
+
+const chatHistory = document.getElementById('chatHistory');
+const chatForm = document.getElementById('chatForm');
+const queryInput = document.getElementById('queryInput');
+const sendBtn = document.getElementById('sendBtn');
+
+// Init
+window.addEventListener('DOMContentLoaded', () => {
+  setupEventListeners();
+  checkHealth();
+  loadDocuments();
+});
+
+function setupEventListeners() {
+  // Provider Selectors
+  llmSelect.addEventListener('change', (e) => {
+    selectedLLM = e.target.value;
+    checkHealth();
+  });
+
+  vectorStoreSelect.addEventListener('change', (e) => {
+    selectedVectorStore = e.target.value;
+    checkHealth();
+    loadDocuments();
+  });
+
+  refreshStatusBtn.addEventListener('click', () => {
+    checkHealth();
+    loadDocuments();
+  });
+
+  refreshDocsBtn.addEventListener('click', () => {
+    loadDocuments();
+  });
+
+  // Dropzone
+  dropzone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', handleFileSelect);
+
+  dropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('dragover');
+  });
+
+  dropzone.addEventListener('dragleave', () => {
+    dropzone.classList.remove('dragover');
+  });
+
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      uploadFile(e.dataTransfer.files[0]);
+    }
+  });
+
+  // Chat Form
+  chatForm.addEventListener('submit', handleChatSubmit);
+  queryInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleChatSubmit(e);
+    }
+  });
+
+  // Suggestion chips
+  document.querySelectorAll('.chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      queryInput.value = chip.getAttribute('data-query');
+      queryInput.focus();
+    });
+  });
+}
+
+// Check Health & Status
+async function checkHealth() {
+  try {
+    const res = await fetch('/api/status');
+    const data = await res.json();
+
+    // Check LLM
+    const activeLLMStatus = data.providers[selectedLLM];
+    const isLLMReady = activeLLMStatus?.llm?.ok && activeLLMStatus?.embeddings?.ok;
+    
+    llmStatusPill.className = `status-item ${isLLMReady ? 'connected' : 'warning'}`;
+    llmStatusPill.querySelector('.status-label').textContent = isLLMReady
+      ? `${selectedLLM.toUpperCase()}: Ready (${activeLLMStatus.chatModel})`
+      : `${selectedLLM.toUpperCase()}: ${activeLLMStatus?.embeddings?.message || 'Check .env'}`;
+
+    // Check Vector Store
+    const activeVectorStatus = data.vectorStores[selectedVectorStore];
+    const isVectorReady = activeVectorStatus?.ok;
+    vectorStatusPill.className = `status-item ${isVectorReady ? 'connected' : 'warning'}`;
+    vectorStatusPill.querySelector('.status-label').textContent = isVectorReady
+      ? `${selectedVectorStore.toUpperCase()}: Online`
+      : `${selectedVectorStore.toUpperCase()}: ${activeVectorStatus?.message || 'Unavailable'}`;
+  } catch (err) {
+    llmStatusPill.className = 'status-item error';
+    llmStatusPill.querySelector('.status-label').textContent = 'Backend Offline';
+    vectorStatusPill.className = 'status-item error';
+    vectorStatusPill.querySelector('.status-label').textContent = 'Backend Offline';
+  }
+}
+
+// File Upload
+function handleFileSelect(e) {
+  if (e.target.files && e.target.files[0]) {
+    uploadFile(e.target.files[0]);
+  }
+}
+
+async function uploadFile(file) {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('llmProvider', selectedLLM);
+  formData.append('vectorStore', selectedVectorStore);
+
+  uploadFeedback.classList.remove('hidden');
+  uploadFeedbackText.textContent = `Extracting, chunking & embedding "${file.name}"...`;
+
+  try {
+    const res = await fetch('/api/documents/upload', {
+      method: 'POST',
+      body: formData,
+    });
+    const result = await res.json();
+
+    if (result.success) {
+      uploadFeedbackText.textContent = `Indexed ${result.data.chunksCount} chunks in ${result.data.processingTimeMs}ms!`;
+      setTimeout(() => {
+        uploadFeedback.classList.add('hidden');
+      }, 3000);
+      loadDocuments();
+    } else {
+      alert(`Upload failed: ${result.error}`);
+      uploadFeedback.classList.add('hidden');
+    }
+  } catch (err) {
+    alert(`Upload error: ${err.message}`);
+    uploadFeedback.classList.add('hidden');
+  } finally {
+    fileInput.value = '';
+  }
+}
+
+// Load Document List
+async function loadDocuments() {
+  try {
+    const res = await fetch(`/api/documents?vectorStore=${selectedVectorStore}`);
+    const data = await res.json();
+
+    if (data.success && data.documents.length > 0) {
+      documentList.innerHTML = data.documents
+        .map(
+          (doc) => `
+        <div class="doc-item" data-id="${doc.documentId}">
+          <div class="doc-info">
+            <div class="doc-name" title="${doc.filename}">${doc.filename}</div>
+            <div class="doc-meta">${doc.chunkCount} chunks • ${(doc.totalChars / 1024).toFixed(1)} KB</div>
+          </div>
+          <button class="delete-btn" onclick="deleteDocument('${doc.documentId}')" title="Delete Document">🗑️</button>
+        </div>
+      `
+        )
+        .join('');
+    } else {
+      documentList.innerHTML = `<div class="empty-state">No documents indexed in ${selectedVectorStore} yet.</div>`;
+    }
+  } catch (err) {
+    documentList.innerHTML = `<div class="empty-state">Failed to load documents.</div>`;
+  }
+}
+
+// Delete Document
+window.deleteDocument = async function (documentId) {
+  if (!confirm('Are you sure you want to delete this document from the vector store?')) return;
+  try {
+    const res = await fetch(`/api/documents/${documentId}?vectorStore=${selectedVectorStore}`, {
+      method: 'DELETE',
+    });
+    const data = await res.json();
+    if (data.success) {
+      loadDocuments();
+    }
+  } catch (err) {
+    alert(`Error deleting document: ${err.message}`);
+  }
+};
+
+// Handle Chat Streaming
+async function handleChatSubmit(e) {
+  e.preventDefault();
+  const question = queryInput.value.trim();
+  if (!question || isStreaming) return;
+
+  // Add user message
+  appendMessage('user', question);
+  queryInput.value = '';
+  isStreaming = true;
+  sendBtn.disabled = true;
+
+  // Create assistant message container
+  const assistantMsgEl = appendMessage('assistant', '');
+  const contentEl = assistantMsgEl.querySelector('.message-content');
+  const textContainer = document.createElement('div');
+  contentEl.appendChild(textContainer);
+
+  let citationsContainer = null;
+
+  try {
+    const response = await fetch('/api/query/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        question,
+        llmProvider: selectedLLM,
+        vectorStore: selectedVectorStore,
+        topK: 4,
+      }),
+    });
+
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.error || 'Server error');
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let accumulatedText = '';
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n\n');
+      buffer = lines.pop() || '';
+
+      for (const block of lines) {
+        if (!block.trim()) continue;
+        const eventMatch = block.match(/event:\s*([^\n]+)/);
+        const dataMatch = block.match(/data:\s*(.+)/s);
+
+        if (eventMatch && dataMatch) {
+          const eventType = eventMatch[1].trim();
+          const eventData = JSON.parse(dataMatch[1].trim());
+
+          if (eventType === 'citations') {
+            renderCitations(contentEl, eventData.citations);
+          } else if (eventType === 'delta') {
+            accumulatedText += eventData.token;
+            textContainer.innerHTML = formatMarkdown(accumulatedText);
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+          } else if (eventType === 'error') {
+            textContainer.innerHTML += `<p style="color: #ef4444;">[Error: ${eventData.message}]</p>`;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    textContainer.innerHTML = `<p style="color: #ef4444;">Error: ${err.message}</p>`;
+  } finally {
+    isStreaming = false;
+    sendBtn.disabled = false;
+  }
+}
+
+function appendMessage(role, text) {
+  const msgEl = document.createElement('div');
+  msgEl.className = `message ${role}-message`;
+  msgEl.innerHTML = `
+    <div class="message-avatar">${role === 'user' ? '👤' : '🤖'}</div>
+    <div class="message-content">${text ? formatMarkdown(text) : ''}</div>
+  `;
+  chatHistory.appendChild(msgEl);
+  chatHistory.scrollTop = chatHistory.scrollHeight;
+  return msgEl;
+}
+
+function renderCitations(container, citations) {
+  if (!citations || citations.length === 0) return;
+
+  const box = document.createElement('div');
+  box.className = 'citations-box';
+  box.innerHTML = `
+    <div class="citations-header">
+      <span>📚 Sources Referenced (${citations.length})</span>
+      <span>▼</span>
+    </div>
+    <div class="citations-list">
+      ${citations
+        .map(
+          (c) => `
+        <div class="citation-card">
+          <div class="citation-meta">
+            <span class="citation-source">${c.filename} (Chunk #${c.chunkIndex})</span>
+            <span class="citation-score">${Math.round(c.score * 100)}% match</span>
+          </div>
+          <div class="citation-snippet">"${c.snippet}"</div>
+        </div>
+      `
+        )
+        .join('')}
+    </div>
+  `;
+
+  // Toggle citations accordion
+  const header = box.querySelector('.citations-header');
+  const list = box.querySelector('.citations-list');
+  header.addEventListener('click', () => {
+    list.classList.toggle('hidden');
+    header.querySelector('span:last-child').textContent = list.classList.contains('hidden') ? '▶' : '▼';
+  });
+
+  container.appendChild(box);
+}
+
+function formatMarkdown(text) {
+  let html = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+  // Bold
+  html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  // Italic
+  html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
+  // Inline code
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  // Code blocks
+  html = html.replace(/```([a-z]*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>');
+  // Line breaks
+  html = html.replace(/\n/g, '<br>');
+
+  return html;
+}
