@@ -9,7 +9,7 @@ const envSchema = z.object({
   
   // Defaults
   DEFAULT_LLM_PROVIDER: z.enum(['gemini', 'ollama']).default('ollama'),
-  DEFAULT_VECTOR_STORE: z.enum(['lancedb', 'qdrant', 'local']).default('local'),
+  DEFAULT_VECTOR_STORE: z.enum(['local', 'qdrant']).default('local'),
 
   // Google Gemini
   GEMINI_API_KEY: z.string().optional().default(''),
@@ -25,10 +25,6 @@ const envSchema = z.object({
   QDRANT_URL: z.string().default('http://127.0.0.1:6333'),
   QDRANT_API_KEY: z.string().optional().default(''),
   QDRANT_COLLECTION: z.string().default('rag_documents'),
-
-  // LanceDB
-  LANCEDB_PATH: z.string().default('./data/lancedb'),
-  LANCEDB_TABLE: z.string().default('rag_documents'),
 
   // Ingestion settings
   CHUNK_SIZE: z.coerce.number().default(800),

@@ -4,7 +4,6 @@ import path from 'node:path';
 import { chunkText } from '../src/services/ingestion/chunker.js';
 import { extractTextFromFile } from '../src/services/ingestion/extractor.js';
 import { getProviderStatuses } from '../src/services/providers/index.js';
-import { LanceDBVectorStore } from '../src/services/vectorstore/lancedb.store.js';
 import { LocalVectorStore } from '../src/services/vectorstore/local.store.js';
 import { QdrantVectorStore } from '../src/services/vectorstore/qdrant.store.js';
 import { DocumentChunk } from '../src/types/index.js';
@@ -85,22 +84,15 @@ async function runTests() {
   assert(afterDelete.length === 0, 'Document list should be empty after delete');
   console.log(`  ✓ Document deletion verified.\n`);
 
-  // 4. Test LanceDB Provider
-  console.log('Test 4: LanceDB Vector Store Provider');
-  const lancedb = new LanceDBVectorStore();
-  const lanceHealth = await lancedb.checkHealth();
-  assert(lanceHealth.ok === true, 'LanceDB health check should be ok (or fallback active)');
-  console.log(`  ✓ LanceDB Health: ${lanceHealth.message}\n`);
-
-  // 5. Test Qdrant Vector Store Class
-  console.log('Test 5: Qdrant Vector Store Integration');
+  // 4. Test Qdrant Vector Store Integration
+  console.log('Test 4: Qdrant Vector Store Integration');
   const qdrant = new QdrantVectorStore();
   const qdrantHealth = await qdrant.checkHealth();
   console.log(`  ✓ Qdrant Status: ${qdrantHealth.ok ? 'Online' : 'Not running locally (Ready to connect)'}`);
   console.log(`    Message: ${qdrantHealth.message}\n`);
 
-  // 6. Test Provider Health Aggregator
-  console.log('Test 6: Provider Health Aggregator');
+  // 5. Test Provider Health Aggregator
+  console.log('Test 5: Provider Health Aggregator');
   const statuses = await getProviderStatuses();
   console.log(`  ✓ Gemini chat model configured: ${statuses.gemini.chatModel}`);
   console.log(`  ✓ Ollama base URL configured: ${statuses.ollama.baseUrl}`);
