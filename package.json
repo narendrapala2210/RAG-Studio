@@ -26,7 +26,7 @@
     "qdrant:down": "docker-compose stop qdrant"
   },
   "keywords": [],
-  "author": "",
+  "author": "Narendra",
   "license": "ISC",
   "dependencies": {
     "@bull-board/api": "^9.14.0",
