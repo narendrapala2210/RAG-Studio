@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { Request, Response } from 'express';
-import { checkRedisHealth } from '../config';
+import { appConfig, checkRedisHealth } from '../config';
+import { mongoDocumentRepository } from '../infrastructure';
 import { addIngestionJob } from '../queues';
 import { queryCache } from '../services/cache';
 import { ragService } from '../services/rag';
@@ -15,8 +16,8 @@ export async function uploadDocument(req: Request, res: Response) {
       });
     }
 
-    const llmProvider = (req.body.llmProvider as string) || 'ollama';
-    const vectorStore = (req.body.vectorStore as string) || 'local';
+    const llmProvider = (req.body.llmProvider as string) || appConfig.defaults.llmProvider;
+    const vectorStore = (req.body.vectorStore as string) || appConfig.defaults.vectorStore || 'qdrant';
     const userContext = req.userContext || { userId: 'default_user' };
 
     // Check if Redis is accessible for queueing
@@ -25,6 +26,20 @@ export async function uploadDocument(req: Request, res: Response) {
     if (redisHealth.ok) {
       // Production Queue Path: Asynchronous Processing via BullMQ Worker
       const jobId = `job_${crypto.randomUUID().slice(0, 8)}`;
+
+      // Record document in MongoDB
+      await mongoDocumentRepository.create({
+        documentId: jobId,
+        userId: userContext.userId,
+        filename: req.file.originalname,
+        fileSize: req.file.size,
+        mimeType: req.file.mimetype,
+        storageKey: req.file.path,
+        status: 'pending',
+        embeddingProvider: llmProvider,
+        vectorStore,
+      });
+
       await addIngestionJob({
         jobId,
         filePath: req.file.path,
@@ -52,6 +67,22 @@ export async function uploadDocument(req: Request, res: Response) {
         userContext,
       });
 
+      // Record document in MongoDB
+      await mongoDocumentRepository.create({
+        documentId: result.documentId,
+        userId: result.userId,
+        filename: result.filename,
+        fileSize: req.file.size,
+        mimeType: req.file.mimetype,
+        storageKey: req.file.path,
+        charCount: result.charCount,
+        chunksCount: result.chunksCount,
+        status: 'indexed',
+        embeddingProvider: result.embeddingProvider,
+        vectorStore: result.vectorStore,
+        processingTimeMs: result.processingTimeMs,
+      });
+
       return res.status(200).json({
         success: true,
         queued: false,
@@ -70,7 +101,23 @@ export async function listDocuments(req: Request, res: Response) {
     const vectorStoreType = req.query.vectorStore as string | undefined;
     const userId = req.userContext?.userId || (req.query.userId as string) || 'default_user';
     const store = getVectorStore(vectorStoreType);
-    const documents = await store.listDocuments({ userId });
+
+    // Retrieve documents from MongoDB first with fallback to vector store
+    const mongoDocs = await mongoDocumentRepository.listByUser(userId);
+    let documents: any[];
+    if (mongoDocs && mongoDocs.length > 0) {
+      documents = mongoDocs.map((doc: any) => ({
+        documentId: doc.documentId,
+        filename: doc.filename,
+        userId: doc.userId,
+        chunkCount: doc.chunksCount || 0,
+        totalChars: doc.charCount || 0,
+        status: doc.status,
+        createdAt: doc.createdAt,
+      }));
+    } else {
+      documents = await store.listDocuments({ userId });
+    }
 
     return res.status(200).json({
       success: true,
@@ -94,6 +141,7 @@ export async function deleteDocument(req: Request, res: Response) {
     const store = getVectorStore(vectorStoreType);
 
     await store.deleteDocument(documentId, { userId });
+    await mongoDocumentRepository.delete(documentId, userId);
     bm25Service.removeDocument(documentId, userId);
     await queryCache.invalidateUser(userId);
 

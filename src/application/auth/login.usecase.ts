@@ -1,7 +1,7 @@
 import { UnauthorizedError, ValidationError } from '../../core/errors';
 import { IUserRepository, SafeUser } from '../../domain';
 import { cryptoService } from '../../services/auth/crypto.auth';
-import { jsonUserRepository } from '../../infrastructure/repositories';
+import { mongoUserRepository } from '../../infrastructure/repositories';
 
 export interface LoginDTO {
   identifier: string;
@@ -9,7 +9,7 @@ export interface LoginDTO {
 }
 
 export class LoginUseCase {
-  constructor(private userRepo: IUserRepository = jsonUserRepository) {}
+  constructor(private userRepo: IUserRepository = mongoUserRepository) {}
 
   async execute(dto: LoginDTO): Promise<{ user: SafeUser; token: string }> {
     if (!dto.identifier || !dto.password) {

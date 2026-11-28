@@ -2,6 +2,7 @@ import { Job, Worker } from 'bullmq';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import { appConfig, redisOptions } from '../config';
+import { mongoDocumentRepository } from '../infrastructure';
 import { IngestionJobData } from '../queues/ingestion.queue';
 import { QUEUES } from '../queues';
 import { chunkText, extractTextFromFile } from '../services/ingestion';
@@ -16,12 +17,15 @@ export function createIngestionWorker(): Worker<IngestionJobData, IngestionResul
     QUEUES.INGESTION,
     async (job: Job<IngestionJobData>) => {
       const startTime = Date.now();
-      const { filePath, originalFilename, llmProvider, vectorStore: storeName, userId = 'default_user' } = job.data;
-      const documentId = `doc_${crypto.randomUUID().slice(0, 8)}`;
+      const { filePath, originalFilename, llmProvider, vectorStore: rawStore, userId = 'default_user' } = job.data;
+      const storeName = rawStore || appConfig.defaults.vectorStore || 'qdrant';
+      const documentId = job.data.jobId || `doc_${crypto.randomUUID().slice(0, 8)}`;
 
       console.log(`[Worker:Ingestion] Starting job ${job.id} for file '${originalFilename}' [user: ${userId}]`);
 
       try {
+        await mongoDocumentRepository.updateStatus(documentId, 'processing');
+
         // Step 1: Extract Text
         await job.updateProgress({
           stage: 'extracting',
@@ -99,6 +103,13 @@ export function createIngestionWorker(): Worker<IngestionJobData, IngestionResul
           processingTimeMs,
         };
 
+        // Update document status in MongoDB
+        await mongoDocumentRepository.updateStatus(documentId, 'indexed', {
+          chunksCount: chunks.length,
+          charCount: extracted.charCount,
+          processingTimeMs,
+        });
+
         await job.updateProgress({
           stage: 'completed',
           percent: 100,
@@ -110,6 +121,9 @@ export function createIngestionWorker(): Worker<IngestionJobData, IngestionResul
         return result;
       } catch (err: any) {
         console.error(`[Worker:Ingestion] Job ${job.id} failed:`, err);
+        await mongoDocumentRepository.updateStatus(documentId, 'failed', {
+          errorMessage: err.message,
+        });
         // Attempt to clean up file on error
         try {
           await fs.unlink(filePath);

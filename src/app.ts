@@ -2,8 +2,9 @@ import cors from 'cors';
 import express, { Express, NextFunction, Request, Response } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { appConfig } from './config';
+import { appConfig, checkRedisHealth } from './config';
 import { logger } from './core';
+import { checkMongoHealth } from './infrastructure';
 import { apiRouter } from './routes';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -28,12 +29,20 @@ export function createApp(): Express {
   app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
   // Liveness / readiness probe for health checks & container orchestration
-  app.get('/health', (_req: Request, res: Response) => {
+  app.get('/health', async (_req: Request, res: Response) => {
+    const mongoHealth = await checkMongoHealth();
+    const redisHealth = await checkRedisHealth();
+
     res.status(200).json({
       status: 'ok',
       uptime: process.uptime(),
       timestamp: new Date().toISOString(),
       environment: appConfig.server.nodeEnv,
+      services: {
+        mongodb: mongoHealth.ok ? 'connected' : 'disconnected',
+        redis: redisHealth.ok ? 'connected' : 'disconnected',
+        defaultVectorStore: appConfig.defaults.vectorStore,
+      },
     });
   });
 

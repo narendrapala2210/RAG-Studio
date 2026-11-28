@@ -1,7 +1,7 @@
 import { ConflictError, ValidationError } from '../../core/errors';
 import { IUserRepository, SafeUser } from '../../domain';
 import { cryptoService } from '../../services/auth/crypto.auth';
-import { jsonUserRepository } from '../../infrastructure/repositories';
+import { mongoUserRepository } from '../../infrastructure/repositories';
 
 export interface RegisterDTO {
   username: string;
@@ -11,7 +11,7 @@ export interface RegisterDTO {
 }
 
 export class RegisterUseCase {
-  constructor(private userRepo: IUserRepository = jsonUserRepository) {}
+  constructor(private userRepo: IUserRepository = mongoUserRepository) { }
 
   async execute(dto: RegisterDTO): Promise<{ user: SafeUser; token: string }> {
     if (!dto.username || dto.username.length < 3) {

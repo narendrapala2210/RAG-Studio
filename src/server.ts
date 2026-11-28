@@ -2,18 +2,29 @@ import http from 'node:http';
 import { app } from './app';
 import { appConfig, checkRedisHealth } from './config';
 import { createBullBoardDashboard } from './dashboard';
+import { checkMongoHealth, connectMongo, disconnectMongo } from './infrastructure';
 import { startWorkers } from './workers';
 
 let server: http.Server | null = null;
 let isShuttingDown = false;
 
 /**
- * Boots the HTTP server and initializes infrastructure services (Redis, BullMQ, Bull-Board)
+ * Boots the HTTP server and initializes infrastructure services (MongoDB, Redis, BullMQ, Bull-Board)
  */
 export async function startServer(): Promise<http.Server> {
   const PORT = appConfig.server.port || 3000;
 
-  // 1. Check Redis infrastructure health for BullMQ queues
+  // 1. Connect MongoDB
+  await connectMongo();
+  const mongoHealth = await checkMongoHealth();
+  if (mongoHealth.ok) {
+    console.log(` 🍃 MongoDB: Connected (${appConfig.mongodb.uri})`);
+  } else {
+    console.log(` ℹ️  MongoDB is offline (${mongoHealth.message}). Operating with repository resilience.`);
+    console.log(`    (To start MongoDB: npm run mongo:up)`);
+  }
+
+  // 2. Check Redis infrastructure health for BullMQ queues
   const redisHealth = await checkRedisHealth();
   let workerCluster: ReturnType<typeof startWorkers> | null = null;
 
@@ -31,7 +42,7 @@ export async function startServer(): Promise<http.Server> {
     console.log(`    (To start Redis & BullMQ queues: npm run redis:up)`);
   }
 
-  // 2. Start HTTP server
+  // 3. Start HTTP server
   server = http.createServer(app);
 
   server.listen(PORT, () => {
@@ -39,12 +50,13 @@ export async function startServer(): Promise<http.Server> {
     console.log(` 🚀 Scalable RAG Server running on http://localhost:${PORT}`);
     console.log(` 📚 Default LLM: ${appConfig.defaults.llmProvider}`);
     console.log(` 🗄️  Default Vector Store: ${appConfig.defaults.vectorStore}`);
+    console.log(` 🍃 Database: MongoDB (Mongoose)`);
     console.log(` 🌐 Environment: ${appConfig.server.nodeEnv}`);
     console.log(` 💡 Interactive UI: http://localhost:${PORT}`);
     console.log(`=======================================================`);
   });
 
-  // 3. Graceful shutdown handler
+  // 4. Graceful shutdown handler
   const shutdown = async (signal: string) => {
     if (isShuttingDown) return;
     isShuttingDown = true;
@@ -66,6 +78,14 @@ export async function startServer(): Promise<http.Server> {
           resolve();
         });
       });
+    }
+
+    // Disconnect MongoDB cleanly
+    try {
+      await disconnectMongo();
+      console.log('✓ MongoDB disconnected.');
+    } catch (err: any) {
+      console.error('Error disconnecting MongoDB:', err.message);
     }
 
     // Stop background workers

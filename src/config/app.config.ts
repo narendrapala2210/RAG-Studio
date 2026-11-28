@@ -9,7 +9,10 @@ const envSchema = z.object({
 
   // Defaults
   DEFAULT_LLM_PROVIDER: z.enum(['gemini', 'ollama']).default('ollama'),
-  DEFAULT_VECTOR_STORE: z.enum(['local', 'qdrant']).default('local'),
+  DEFAULT_VECTOR_STORE: z.enum(['qdrant', 'local']).default('qdrant'),
+
+  // MongoDB Configuration
+  MONGODB_URI: z.string().default('mongodb://127.0.0.1:27017/rag_db'),
 
   // Google Gemini
   GEMINI_API_KEY: z.string().optional().default(''),
@@ -67,6 +70,10 @@ export const appConfig = {
   defaults: {
     llmProvider: raw.DEFAULT_LLM_PROVIDER,
     vectorStore: raw.DEFAULT_VECTOR_STORE,
+  },
+
+  mongodb: {
+    uri: raw.MONGODB_URI,
   },
 
   providers: {

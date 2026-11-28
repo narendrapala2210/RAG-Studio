@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { Request, Response } from 'express';
-import { checkRedisHealth, createRedisClient } from '../config';
+import { appConfig, checkRedisHealth, createRedisClient } from '../config';
 import { addChatJob, getChatStreamChannel } from '../queues';
 import { queryCache } from '../services/cache';
 import { getProviderStatuses } from '../services/providers';
@@ -44,8 +44,8 @@ export async function streamChat(req: Request, res: Response) {
   }
 
   const userContext = req.userContext || { userId: 'default_user' };
-  const targetLLM = llmProvider || 'ollama';
-  const targetStore = vectorStore || 'local';
+  const targetLLM = llmProvider || appConfig.defaults.llmProvider || 'ollama';
+  const targetStore = vectorStore || appConfig.defaults.vectorStore || 'qdrant';
 
   // Set SSE Headers
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');

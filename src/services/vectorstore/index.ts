@@ -8,10 +8,10 @@ const qdrantStore = new QdrantVectorStore();
 
 export function getVectorStore(type?: string): VectorStore {
   const selected = (type || appConfig.defaults.vectorStore).toLowerCase();
-  if (selected === 'qdrant') {
-    return qdrantStore;
+  if (selected === 'local') {
+    return localStore;
   }
-  return localStore;
+  return qdrantStore;
 }
 
 export async function getVectorStoreStatuses() {
