@@ -7,6 +7,7 @@ import {
   listDocuments,
   uploadDocument,
 } from '../controllers/document.controller.js';
+import { getJobStatus } from '../controllers/job.controller.js';
 import {
   getSystemStatus,
   searchChunks,
@@ -39,6 +40,9 @@ const upload = multer({
 router.post('/documents/upload', upload.single('file'), uploadDocument);
 router.get('/documents', listDocuments);
 router.delete('/documents/:documentId', deleteDocument);
+
+// Job tracking endpoint
+router.get('/jobs/:jobId', getJobStatus);
 
 // Query endpoints
 router.post('/query/search', searchChunks);

@@ -26,6 +26,13 @@ const envSchema = z.object({
   QDRANT_API_KEY: z.string().optional().default(''),
   QDRANT_COLLECTION: z.string().default('rag_documents'),
 
+  // Redis & Queue Configuration
+  REDIS_HOST: z.string().default('127.0.0.1'),
+  REDIS_PORT: z.coerce.number().default(6379),
+  REDIS_PASSWORD: z.string().optional().default(''),
+  QUEUE_INGESTION_CONCURRENCY: z.coerce.number().default(2),
+  QUEUE_CHAT_CONCURRENCY: z.coerce.number().default(2),
+
   // Ingestion settings
   CHUNK_SIZE: z.coerce.number().default(800),
   CHUNK_OVERLAP: z.coerce.number().default(150),

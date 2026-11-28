@@ -14,6 +14,12 @@ Supports swappable LLM & embedding providers (**Google Gemini** & **Ollama Local
 - **Dual Vector Search**:
   - **Zero-Setup Local Store**: Built-in JSON persistent vector store with exact cosine similarity (100% reliable, zero infrastructure required).
   - **Qdrant**: Enterprise vector database via Docker Compose (`docker-compose.yml`) and `@qdrant/js-client-rest`.
+- **Asynchronous Job Queues & Worker Scaling**:
+  - **BullMQ + Redis 7**: Offloads heavy PDF ingestion & embedding to background workers, avoiding HTTP request timeouts.
+  - **Hardware-Aware Concurrency**: Throttles concurrent LLM inferences to protect Ollama/GPU from saturation.
+  - **Redis Pub/Sub Token Relay**: Streams tokens from decoupled worker processes straight into client SSE connections.
+  - **Bull-Board Dashboard**: Visual monitoring interface at `/admin/queues` showing active, completed, and failed jobs.
+  - **Automatic Fallback**: If Redis is offline, seamlessly executes requests synchronously without crashing.
 - **Document Ingestion Engine**:
   - Parses `.pdf`, `.md`, `.txt`, `.json`, and `.csv`.
   - Recursive character text chunking with configurable chunk size and sliding window overlap.
@@ -34,9 +40,21 @@ Supports swappable LLM & embedding providers (**Google Gemini** & **Ollama Local
 │   └── app.js                    # SSE event stream consumer & DOM handlers
 ├── src/
 │   ├── config/
-│   │   └── env.ts                # Zod-validated environment config
+│   │   ├── env.ts                # Zod-validated environment config
+│   │   └── redis.ts              # Redis connection & health check factory
+│   ├── queues/
+│   │   ├── queue.constants.ts    # Queue names & pub/sub channel keys
+│   │   ├── ingestion.queue.ts    # BullMQ Ingestion producer
+│   │   └── chat.queue.ts         # BullMQ Chat producer
+│   ├── workers/
+│   │   ├── ingestion.worker.ts   # Document parsing, chunking, and embedding worker
+│   │   ├── chat.worker.ts        # LLM inference worker with Redis Pub/Sub streaming
+│   │   └── index.ts              # Standalone worker cluster process
+│   ├── dashboard/
+│   │   └── bull-board.ts         # Bull-Board monitoring router (/admin/queues)
 │   ├── controllers/
 │   │   ├── document.controller.ts# Upload, list, and delete handlers
+│   │   ├── job.controller.ts     # GET /api/jobs/:id (job progress tracking)
 │   │   └── query.controller.ts   # Search, SSE streaming chat, health status
 │   ├── routes/
 │   │   └── api.routes.ts         # Express route definitions

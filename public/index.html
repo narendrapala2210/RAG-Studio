@@ -38,11 +38,18 @@
           </select>
         </div>
         <button id="refreshStatusBtn" class="icon-btn" title="Check Provider Connections">🔄</button>
+        <a href="/admin/queues" target="_blank" class="queue-dash-link" title="Open BullMQ Queue Monitoring Dashboard">
+          📊 Queues
+        </a>
       </div>
     </header>
 
     <!-- Provider Status Banner -->
     <div id="statusBanner" class="status-banner">
+      <div class="status-item" id="queueStatusPill">
+        <span class="dot"></span>
+        <span class="status-label">Queue: Checking...</span>
+      </div>
       <div class="status-item" id="llmStatusPill">
         <span class="dot"></span>
         <span class="status-label">LLM: Checking...</span>
@@ -76,8 +83,13 @@
           </div>
 
           <div id="uploadFeedback" class="upload-feedback hidden">
-            <div class="spinner"></div>
-            <span id="uploadFeedbackText">Uploading and generating embeddings...</span>
+            <div class="progress-bar-container">
+              <div id="uploadProgressBar" class="progress-bar-fill"></div>
+            </div>
+            <div class="feedback-status-row">
+              <div class="spinner"></div>
+              <span id="uploadFeedbackText">Uploading and queueing document...</span>
+            </div>
           </div>
         </section>
 

@@ -9,10 +9,12 @@ const vectorStoreSelect = document.getElementById('vectorStoreSelect');
 const refreshStatusBtn = document.getElementById('refreshStatusBtn');
 const llmStatusPill = document.getElementById('llmStatusPill');
 const vectorStatusPill = document.getElementById('vectorStatusPill');
+const queueStatusPill = document.getElementById('queueStatusPill');
 
 const dropzone = document.getElementById('dropzone');
 const fileInput = document.getElementById('fileInput');
 const uploadFeedback = document.getElementById('uploadFeedback');
+const uploadProgressBar = document.getElementById('uploadProgressBar');
 const uploadFeedbackText = document.getElementById('uploadFeedbackText');
 
 const documentList = document.getElementById('documentList');
@@ -113,7 +115,20 @@ async function checkHealth() {
     vectorStatusPill.querySelector('.status-label').textContent = isVectorReady
       ? `${selectedVectorStore.toUpperCase()}: Online`
       : `${selectedVectorStore.toUpperCase()}: ${activeVectorStatus?.message || 'Unavailable'}`;
+
+    // Check Queue System
+    const queueActive = data.queueSystem?.active;
+    if (queueStatusPill) {
+      queueStatusPill.className = `status-item ${queueActive ? 'connected' : 'warning'}`;
+      queueStatusPill.querySelector('.status-label').textContent = queueActive
+        ? 'QUEUE: BullMQ Active'
+        : 'QUEUE: Direct fallback (Redis offline)';
+    }
   } catch (err) {
+    if (queueStatusPill) {
+      queueStatusPill.className = 'status-item error';
+      queueStatusPill.querySelector('.status-label').textContent = 'Backend Offline';
+    }
     llmStatusPill.className = 'status-item error';
     llmStatusPill.querySelector('.status-label').textContent = 'Backend Offline';
     vectorStatusPill.className = 'status-item error';
@@ -135,7 +150,8 @@ async function uploadFile(file) {
   formData.append('vectorStore', selectedVectorStore);
 
   uploadFeedback.classList.remove('hidden');
-  uploadFeedbackText.textContent = `Extracting, chunking & embedding "${file.name}"...`;
+  if (uploadProgressBar) uploadProgressBar.style.width = '5%';
+  uploadFeedbackText.textContent = `Uploading "${file.name}"...`;
 
   try {
     const res = await fetch('/api/documents/upload', {
@@ -145,11 +161,21 @@ async function uploadFile(file) {
     const result = await res.json();
 
     if (result.success) {
-      uploadFeedbackText.textContent = `Indexed ${result.data.chunksCount} chunks in ${result.data.processingTimeMs}ms!`;
-      setTimeout(() => {
-        uploadFeedback.classList.add('hidden');
-      }, 3000);
-      loadDocuments();
+      if (result.queued) {
+        // Asynchronous BullMQ worker path
+        uploadFeedbackText.textContent = `Job queued (${result.jobId}). Processing in background...`;
+        if (uploadProgressBar) uploadProgressBar.style.width = '15%';
+        pollJobProgress(result.jobId, file.name);
+      } else {
+        // Direct synchronous fallback
+        if (uploadProgressBar) uploadProgressBar.style.width = '100%';
+        uploadFeedbackText.textContent = `Indexed ${result.data.chunksCount} chunks in ${result.data.processingTimeMs}ms!`;
+        setTimeout(() => {
+          uploadFeedback.classList.add('hidden');
+          if (uploadProgressBar) uploadProgressBar.style.width = '0%';
+        }, 3000);
+        loadDocuments();
+      }
     } else {
       alert(`Upload failed: ${result.error}`);
       uploadFeedback.classList.add('hidden');
@@ -160,6 +186,47 @@ async function uploadFile(file) {
   } finally {
     fileInput.value = '';
   }
+}
+
+function pollJobProgress(jobId, filename) {
+  const pollInterval = setInterval(async () => {
+    try {
+      const res = await fetch(`/api/jobs/${jobId}`);
+      const data = await res.json();
+
+      if (!data.success) {
+        clearInterval(pollInterval);
+        uploadFeedbackText.textContent = `Processing error: ${data.error}`;
+        return;
+      }
+
+      const progress = data.progress || {};
+      const percent = progress.percent || (data.state === 'completed' ? 100 : 25);
+      if (uploadProgressBar) uploadProgressBar.style.width = `${percent}%`;
+
+      if (progress.message) {
+        uploadFeedbackText.textContent = progress.message;
+      }
+
+      if (data.state === 'completed') {
+        clearInterval(pollInterval);
+        if (uploadProgressBar) uploadProgressBar.style.width = '100%';
+        const result = data.result || progress.result || {};
+        uploadFeedbackText.textContent = `Indexed ${result.chunksCount || 'all'} chunks in ${result.processingTimeMs || 0}ms!`;
+        setTimeout(() => {
+          uploadFeedback.classList.add('hidden');
+          if (uploadProgressBar) uploadProgressBar.style.width = '0%';
+        }, 3500);
+        loadDocuments();
+      } else if (data.state === 'failed') {
+        clearInterval(pollInterval);
+        uploadFeedbackText.textContent = `Job failed: ${data.failedReason || 'Unknown error'}`;
+      }
+    } catch (err) {
+      clearInterval(pollInterval);
+      uploadFeedbackText.textContent = `Polling error: ${err.message}`;
+    }
+  }, 600);
 }
 
 // Load Document List

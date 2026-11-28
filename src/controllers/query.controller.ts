@@ -1,4 +1,8 @@
+import crypto from 'node:crypto';
 import { Request, Response } from 'express';
+import { checkRedisHealth, createRedisClient } from '../config/redis.js';
+import { addChatJob } from '../queues/chat.queue.js';
+import { getChatStreamChannel } from '../queues/queue.constants.js';
 import { getProviderStatuses } from '../services/providers/index.js';
 import { ragService } from '../services/rag/rag.service.js';
 import { getVectorStoreStatuses } from '../services/vectorstore/index.js';
@@ -45,44 +49,116 @@ export async function streamChat(req: Request, res: Response) {
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   };
 
-  sendEvent('init', {
-    llmProvider: llmProvider || 'default',
-    vectorStore: vectorStore || 'default',
-    question,
-    timestamp: new Date().toISOString(),
-  });
+  const redisHealth = await checkRedisHealth();
 
-  try {
-    await ragService.streamAnswer(question, {
-      llmProvider,
-      vectorStore,
-      topK: topK ? Number(topK) : 4,
-      onCitations: (citations) => {
-        sendEvent('citations', { citations });
-      },
-      onToken: (token) => {
-        sendEvent('delta', { token });
-      },
+  if (redisHealth.ok) {
+    // Queued Asynchronous Flow: Redis Pub/Sub + BullMQ Worker
+    const sessionId = `chat_${crypto.randomUUID().slice(0, 8)}`;
+    const channel = getChatStreamChannel(sessionId);
+    const subscriber = createRedisClient();
+
+    let isClosed = false;
+
+    const cleanup = async () => {
+      if (isClosed) return;
+      isClosed = true;
+      try {
+        await subscriber.unsubscribe(channel);
+        subscriber.disconnect();
+      } catch {}
+    };
+
+    req.on('close', cleanup);
+
+    sendEvent('init', {
+      sessionId,
+      queued: true,
+      llmProvider: llmProvider || 'default',
+      vectorStore: vectorStore || 'default',
+      question,
+      timestamp: new Date().toISOString(),
     });
 
-    sendEvent('done', { completed: true });
-    res.end();
-  } catch (err: any) {
-    console.error('Error in streamChat:', err);
-    sendEvent('error', { message: err.message || 'Stream processing failed' });
-    res.end();
+    await subscriber.subscribe(channel);
+
+    subscriber.on('message', (ch, message) => {
+      if (ch === channel) {
+        try {
+          const parsed = JSON.parse(message);
+          sendEvent(parsed.event, parsed.data);
+
+          if (parsed.event === 'done' || parsed.event === 'error') {
+            cleanup();
+            res.end();
+          }
+        } catch (e) {
+          console.error('[SSE Gateway] Failed to parse message:', e);
+        }
+      }
+    });
+
+    // Enqueue chat inference job to BullMQ
+    try {
+      await addChatJob({
+        sessionId,
+        question,
+        llmProvider: llmProvider || 'ollama',
+        vectorStore: vectorStore || 'local',
+        topK: topK ? Number(topK) : 4,
+      });
+    } catch (err: any) {
+      console.error('[SSE Gateway] Error enqueuing chat job:', err);
+      sendEvent('error', { message: 'Failed to queue inference job.' });
+      cleanup();
+      res.end();
+    }
+  } else {
+    // Direct Fallback Path if Redis is offline
+    sendEvent('init', {
+      queued: false,
+      llmProvider: llmProvider || 'default',
+      vectorStore: vectorStore || 'default',
+      question,
+      timestamp: new Date().toISOString(),
+    });
+
+    try {
+      await ragService.streamAnswer(question, {
+        llmProvider,
+        vectorStore,
+        topK: topK ? Number(topK) : 4,
+        onCitations: (citations) => {
+          sendEvent('citations', { citations });
+        },
+        onToken: (token) => {
+          sendEvent('delta', { token });
+        },
+      });
+
+      sendEvent('done', { completed: true });
+      res.end();
+    } catch (err: any) {
+      console.error('Error in direct streamChat fallback:', err);
+      sendEvent('error', { message: err.message || 'Stream processing failed' });
+      res.end();
+    }
   }
 }
 
 export async function getSystemStatus(req: Request, res: Response) {
   try {
-    const [providers, vectorStores] = await Promise.all([
+    const [providers, vectorStores, redisStatus] = await Promise.all([
       getProviderStatuses(),
       getVectorStoreStatuses(),
+      checkRedisHealth(),
     ]);
 
     return res.status(200).json({
       status: 'online',
+      queueSystem: {
+        redis: redisStatus,
+        active: redisStatus.ok,
+      },
       providers,
       vectorStores,
     });

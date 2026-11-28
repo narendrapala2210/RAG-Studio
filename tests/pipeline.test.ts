@@ -1,6 +1,7 @@
 import assert from 'node:assert';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { checkRedisHealth } from '../src/config/redis.js';
 import { chunkText } from '../src/services/ingestion/chunker.js';
 import { extractTextFromFile } from '../src/services/ingestion/extractor.js';
 import { getProviderStatuses } from '../src/services/providers/index.js';
@@ -97,6 +98,12 @@ async function runTests() {
   console.log(`  ✓ Gemini chat model configured: ${statuses.gemini.chatModel}`);
   console.log(`  ✓ Ollama base URL configured: ${statuses.ollama.baseUrl}`);
   console.log(`  ✓ Ollama chat model: ${statuses.ollama.chatModel}\n`);
+
+  // 6. Test Redis & Queue Health
+  console.log('Test 6: Redis Broker & Queue Status');
+  const redisHealth = await checkRedisHealth();
+  console.log(`  ✓ Redis Status: ${redisHealth.ok ? 'Online (BullMQ Queues Active)' : 'Offline (Direct Fallback Mode Active)'}`);
+  console.log(`    Message: ${redisHealth.message}\n`);
 
   console.log('🎉 ALL PIPELINE TESTS PASSED SUCCESSFULLY!\n');
 }
