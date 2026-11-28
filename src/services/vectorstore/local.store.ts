@@ -66,10 +66,7 @@ export class LocalVectorStore implements VectorStore {
     for (const chunk of this.chunks) {
       if (!chunk.vector || chunk.vector.length === 0) continue;
 
-      // Multi-tenant isolation filter
-      if (filter?.tenantId && chunk.tenantId && chunk.tenantId !== filter.tenantId) {
-        continue;
-      }
+      // User isolation filter
       if (filter?.userId && chunk.userId && chunk.userId !== filter.userId) {
         continue;
       }
@@ -84,18 +81,14 @@ export class LocalVectorStore implements VectorStore {
 
   async listDocuments(filter?: SearchFilter): Promise<DocumentSummary[]> {
     await this.init(0);
-    const map = new Map<string, { filename: string; tenantId: string; userId: string; chunkCount: number; totalChars: number }>();
+    const map = new Map<string, { filename: string; userId: string; chunkCount: number; totalChars: number }>();
     for (const chunk of this.chunks) {
-      if (filter?.tenantId && chunk.tenantId && chunk.tenantId !== filter.tenantId) {
-        continue;
-      }
       if (filter?.userId && chunk.userId && chunk.userId !== filter.userId) {
         continue;
       }
 
       const existing = map.get(chunk.documentId) || {
         filename: chunk.filename,
-        tenantId: chunk.tenantId || 'default_tenant',
         userId: chunk.userId || 'default_user',
         chunkCount: 0,
         totalChars: 0,
@@ -108,7 +101,6 @@ export class LocalVectorStore implements VectorStore {
     return Array.from(map.entries()).map(([documentId, val]) => ({
       documentId,
       filename: val.filename,
-      tenantId: val.tenantId,
       userId: val.userId,
       chunkCount: val.chunkCount,
       totalChars: val.totalChars,
@@ -119,7 +111,7 @@ export class LocalVectorStore implements VectorStore {
     await this.init(0);
     this.chunks = this.chunks.filter((c) => {
       if (c.documentId !== documentId) return true;
-      if (filter?.tenantId && c.tenantId && c.tenantId !== filter.tenantId) return true;
+      if (filter?.userId && c.userId && c.userId !== filter.userId) return true;
       return false;
     });
     await this.save();

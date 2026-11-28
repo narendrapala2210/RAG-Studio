@@ -18,7 +18,6 @@ export class RAGService {
   ): Promise<IngestionResult> {
     const startTime = Date.now();
     const documentId = `doc_${crypto.randomUUID().slice(0, 8)}`;
-    const tenantId = options?.userContext?.tenantId || 'default_tenant';
     const userId = options?.userContext?.userId || 'default_user';
 
     const embeddingProvider = getEmbeddingProvider(options?.llmProvider);
@@ -30,11 +29,10 @@ export class RAGService {
       throw new Error('Extracted document is empty or could not be read.');
     }
 
-    // 2. Chunk text with tenant context
+    // 2. Chunk text with user context
     const chunks: DocumentChunk[] = chunkText(extracted.text, documentId, originalFilename, {
       chunkSize: env.CHUNK_SIZE,
       chunkOverlap: env.CHUNK_OVERLAP,
-      tenantId,
       userId,
     });
 
@@ -57,8 +55,8 @@ export class RAGService {
     // 6. Index chunks into BM25 (Sparse Lexical)
     bm25Service.indexChunks(chunks);
 
-    // 7. Invalidate tenant query cache
-    await queryCache.invalidateTenant(tenantId);
+    // 7. Invalidate user query cache
+    await queryCache.invalidateUser(userId);
 
     // Clean up temporary uploaded file
     try {
@@ -69,7 +67,6 @@ export class RAGService {
 
     return {
       documentId,
-      tenantId,
       userId,
       filename: originalFilename,
       chunksCount: chunks.length,
@@ -91,7 +88,6 @@ export class RAGService {
     }
   ): Promise<SearchResult[]> {
     const topK = options?.topK || 4;
-    const tenantId = options?.userContext?.tenantId || 'default_tenant';
     const userId = options?.userContext?.userId || 'default_user';
     const useHybrid = options?.useHybrid ?? true;
 
@@ -100,7 +96,7 @@ export class RAGService {
 
     // 1. Embed query & perform Dense Vector Search
     const queryVector = await embeddingProvider.embedText(query);
-    const denseResults = await vectorStore.search(queryVector, topK * 2, { tenantId, userId });
+    const denseResults = await vectorStore.search(queryVector, topK * 2, { userId });
 
     // If hybrid is disabled, return vector results directly
     if (!useHybrid) {
@@ -108,7 +104,7 @@ export class RAGService {
     }
 
     // 2. Perform Sparse BM25 Search
-    const sparseResults = bm25Service.search(query, topK * 2, tenantId);
+    const sparseResults = bm25Service.search(query, topK * 2, userId);
 
     // If no BM25 matches yet (e.g. fresh restart before re-indexing), fall back cleanly to dense
     if (sparseResults.length === 0) {
@@ -135,7 +131,7 @@ export class RAGService {
 
       citations.push({
         documentId: chunk.documentId,
-        tenantId: chunk.tenantId || 'default_tenant',
+        userId: chunk.userId || 'default_user',
         filename: chunk.filename,
         chunkIndex: chunk.chunkIndex,
         snippet,
@@ -164,12 +160,12 @@ export class RAGService {
       onToken: (token: string) => void;
     }
   ): Promise<{ fullText: string; citations: Citation[] }> {
-    const tenantId = options.userContext?.tenantId || 'default_tenant';
+    const userId = options.userContext?.userId || 'default_user';
     const llmName = options.llmProvider || env.DEFAULT_LLM_PROVIDER;
     const storeName = options.vectorStore || env.DEFAULT_VECTOR_STORE;
 
     // 1. Check Query Cache
-    const cached = await queryCache.getCached(tenantId, llmName, storeName, question);
+    const cached = await queryCache.getCached(userId, llmName, storeName, question);
     if (cached) {
       options.onCitations(cached.citations);
       options.onToken(cached.answer);
@@ -186,7 +182,7 @@ export class RAGService {
 
     // Save to Cache if output was generated
     if (fullText && fullText.trim()) {
-      await queryCache.setCached(tenantId, llmName, storeName, question, {
+      await queryCache.setCached(userId, llmName, storeName, question, {
         answer: fullText,
         citations,
       });

@@ -2,7 +2,6 @@ import { DocumentChunk, SearchFilter, SearchResult } from '../../types/index.js'
 
 export interface DocumentSummary {
   documentId: string;
-  tenantId: string;
   userId: string;
   filename: string;
   chunkCount: number;

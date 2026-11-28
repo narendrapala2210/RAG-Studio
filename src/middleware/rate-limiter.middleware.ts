@@ -10,9 +10,9 @@ export function createRateLimiter(config: RateLimitConfig) {
   const hits = new Map<string, { count: number; resetAt: number }>();
 
   return (req: Request, res: Response, next: NextFunction) => {
-    const tenantId = req.userContext?.tenantId || 'global';
+    const userId = req.userContext?.userId || 'anonymous';
     const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
-    const key = `${tenantId}:${clientIp}`;
+    const key = `${userId}:${clientIp}`;
 
     const now = Date.now();
     const record = hits.get(key);

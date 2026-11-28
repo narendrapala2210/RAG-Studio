@@ -57,7 +57,6 @@ export class QdrantVectorStore implements VectorStore {
         payload: {
           chunkId: chunk.id,
           documentId: chunk.documentId,
-          tenantId: chunk.tenantId || 'default_tenant',
           userId: chunk.userId || 'default_user',
           filename: chunk.filename,
           chunkIndex: chunk.chunkIndex,
@@ -80,9 +79,6 @@ export class QdrantVectorStore implements VectorStore {
     const qdrantFilter: any = {};
     const mustConditions: any[] = [];
 
-    if (filter?.tenantId) {
-      mustConditions.push({ key: 'tenantId', match: { value: filter.tenantId } });
-    }
     if (filter?.userId) {
       mustConditions.push({ key: 'userId', match: { value: filter.userId } });
     }
@@ -103,7 +99,6 @@ export class QdrantVectorStore implements VectorStore {
         chunk: {
           id: payload.chunkId,
           documentId: payload.documentId,
-          tenantId: payload.tenantId || 'default_tenant',
           userId: payload.userId || 'default_user',
           filename: payload.filename,
           chunkIndex: payload.chunkIndex,
@@ -120,25 +115,24 @@ export class QdrantVectorStore implements VectorStore {
     try {
       await this.init(768);
       const scrollFilter: any = {};
-      if (filter?.tenantId) {
-        scrollFilter.must = [{ key: 'tenantId', match: { value: filter.tenantId } }];
+      if (filter?.userId) {
+        scrollFilter.must = [{ key: 'userId', match: { value: filter.userId } }];
       }
 
       // Scroll through collection to aggregate document stats
       const scrollRes = await this.client.scroll(this.collectionName, {
         limit: 1000,
-        filter: filter?.tenantId ? scrollFilter : undefined,
+        filter: filter?.userId ? scrollFilter : undefined,
         with_payload: true,
       });
 
-      const map = new Map<string, { filename: string; tenantId: string; userId: string; chunkCount: number; totalChars: number }>();
+      const map = new Map<string, { filename: string; userId: string; chunkCount: number; totalChars: number }>();
       for (const point of scrollRes.points) {
         const payload = point.payload as any;
         if (!payload) continue;
         const docId = payload.documentId;
         const existing = map.get(docId) || {
           filename: payload.filename,
-          tenantId: payload.tenantId || 'default_tenant',
           userId: payload.userId || 'default_user',
           chunkCount: 0,
           totalChars: 0,
@@ -151,7 +145,6 @@ export class QdrantVectorStore implements VectorStore {
       return Array.from(map.entries()).map(([documentId, val]) => ({
         documentId,
         filename: val.filename,
-        tenantId: val.tenantId,
         userId: val.userId,
         chunkCount: val.chunkCount,
         totalChars: val.totalChars,
@@ -164,8 +157,8 @@ export class QdrantVectorStore implements VectorStore {
   async deleteDocument(documentId: string, filter?: SearchFilter): Promise<void> {
     await this.init(768);
     const mustConditions: any[] = [{ key: 'documentId', match: { value: documentId } }];
-    if (filter?.tenantId) {
-      mustConditions.push({ key: 'tenantId', match: { value: filter.tenantId } });
+    if (filter?.userId) {
+      mustConditions.push({ key: 'userId', match: { value: filter.userId } });
     }
 
     await this.client.delete(this.collectionName, {

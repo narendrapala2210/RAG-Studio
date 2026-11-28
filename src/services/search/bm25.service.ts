@@ -10,8 +10,8 @@ export class BM25Service {
   private k1 = 1.2;
   private b = 0.75;
 
-  // Tenant-isolated indexes: tenantId -> list of BM25 documents
-  private tenantDocs = new Map<string, BM25Doc[]>();
+  // User-isolated indexes: userId -> list of BM25 documents
+  private userDocs = new Map<string, BM25Doc[]>();
 
   private tokenize(text: string): string[] {
     return text
@@ -23,11 +23,11 @@ export class BM25Service {
 
   indexChunks(chunks: DocumentChunk[]): void {
     for (const chunk of chunks) {
-      const tenantId = chunk.tenantId || 'default_tenant';
-      if (!this.tenantDocs.has(tenantId)) {
-        this.tenantDocs.set(tenantId, []);
+      const userId = chunk.userId || 'default_user';
+      if (!this.userDocs.has(userId)) {
+        this.userDocs.set(userId, []);
       }
-      const docs = this.tenantDocs.get(tenantId)!;
+      const docs = this.userDocs.get(userId)!;
       // Remove existing chunk if indexed
       const existingIdx = docs.findIndex((d) => d.chunk.id === chunk.id);
       const tokens = this.tokenize(chunk.text);
@@ -45,17 +45,17 @@ export class BM25Service {
     }
   }
 
-  removeDocument(documentId: string, tenantId = 'default_tenant'): void {
-    const docs = this.tenantDocs.get(tenantId);
+  removeDocument(documentId: string, userId = 'default_user'): void {
+    const docs = this.userDocs.get(userId);
     if (!docs) return;
-    this.tenantDocs.set(
-      tenantId,
+    this.userDocs.set(
+      userId,
       docs.filter((d) => d.chunk.documentId !== documentId)
     );
   }
 
-  search(query: string, limit = 4, tenantId = 'default_tenant'): SearchResult[] {
-    const docs = this.tenantDocs.get(tenantId) || [];
+  search(query: string, limit = 4, userId = 'default_user'): SearchResult[] {
+    const docs = this.userDocs.get(userId) || [];
     if (docs.length === 0) return [];
 
     const queryTokens = this.tokenize(query);

@@ -17,7 +17,7 @@ export async function uploadDocument(req: Request, res: Response) {
 
     const llmProvider = (req.body.llmProvider as string) || 'ollama';
     const vectorStore = (req.body.vectorStore as string) || 'local';
-    const userContext = req.userContext || { tenantId: 'default_tenant', userId: 'default_user' };
+    const userContext = req.userContext || { userId: 'default_user' };
 
     // Check if Redis is accessible for queueing
     const redisHealth = await checkRedisHealth();
@@ -31,7 +31,6 @@ export async function uploadDocument(req: Request, res: Response) {
         originalFilename: req.file.originalname,
         llmProvider,
         vectorStore,
-        tenantId: userContext.tenantId,
         userId: userContext.userId,
       });
 
@@ -39,7 +38,7 @@ export async function uploadDocument(req: Request, res: Response) {
         success: true,
         queued: true,
         jobId,
-        tenantId: userContext.tenantId,
+        userId: userContext.userId,
         filename: req.file.originalname,
         message: 'File upload accepted. Ingestion processing in background queue.',
         statusUrl: `/api/jobs/${jobId}`,
@@ -69,13 +68,13 @@ export async function uploadDocument(req: Request, res: Response) {
 export async function listDocuments(req: Request, res: Response) {
   try {
     const vectorStoreType = req.query.vectorStore as string | undefined;
-    const tenantId = req.userContext?.tenantId || (req.query.tenantId as string) || 'default_tenant';
+    const userId = req.userContext?.userId || (req.query.userId as string) || 'default_user';
     const store = getVectorStore(vectorStoreType);
-    const documents = await store.listDocuments({ tenantId });
+    const documents = await store.listDocuments({ userId });
 
     return res.status(200).json({
       success: true,
-      tenantId,
+      userId,
       vectorStore: store.name,
       documents,
     });
@@ -91,16 +90,16 @@ export async function deleteDocument(req: Request, res: Response) {
       ? req.params.documentId[0]
       : req.params.documentId;
     const vectorStoreType = req.query.vectorStore as string | undefined;
-    const tenantId = req.userContext?.tenantId || (req.query.tenantId as string) || 'default_tenant';
+    const userId = req.userContext?.userId || (req.query.userId as string) || 'default_user';
     const store = getVectorStore(vectorStoreType);
 
-    await store.deleteDocument(documentId, { tenantId });
-    bm25Service.removeDocument(documentId, tenantId);
-    await queryCache.invalidateTenant(tenantId);
+    await store.deleteDocument(documentId, { userId });
+    bm25Service.removeDocument(documentId, userId);
+    await queryCache.invalidateUser(userId);
 
     return res.status(200).json({
       success: true,
-      tenantId,
+      userId,
       message: `Document '${documentId}' deleted from vector store ${store.name}`,
     });
   } catch (err: any) {

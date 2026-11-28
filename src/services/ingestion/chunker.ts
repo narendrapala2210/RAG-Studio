@@ -4,7 +4,6 @@ export interface ChunkOptions {
   chunkSize?: number;
   chunkOverlap?: number;
   separators?: string[];
-  tenantId?: string;
   userId?: string;
 }
 
@@ -17,7 +16,6 @@ export function chunkText(
   const chunkSize = options.chunkSize || 800;
   const chunkOverlap = options.chunkOverlap || 150;
   const separators = options.separators || ['\n\n', '\n', '. ', '? ', '! ', '; ', ' '];
-  const tenantId = options.tenantId || 'default_tenant';
   const userId = options.userId || 'default_user';
 
   // Helper function to split recursively
@@ -76,7 +74,6 @@ export function chunkText(
   return overlappedChunks.map((content, idx) => ({
     id: `${documentId}_chunk_${idx}`,
     documentId,
-    tenantId,
     userId,
     filename,
     chunkIndex: idx + 1,

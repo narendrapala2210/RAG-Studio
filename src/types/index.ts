@@ -1,17 +1,14 @@
 export interface UserContext {
   userId: string;
-  tenantId: string;
 }
 
 export interface SearchFilter {
-  tenantId?: string;
   userId?: string;
 }
 
 export interface DocumentChunk {
   id: string;
   documentId: string;
-  tenantId: string;
   userId: string;
   filename: string;
   chunkIndex: number;
@@ -28,7 +25,6 @@ export interface SearchResult {
 
 export interface IngestionResult {
   documentId: string;
-  tenantId: string;
   userId: string;
   filename: string;
   chunksCount: number;
@@ -40,7 +36,7 @@ export interface IngestionResult {
 
 export interface Citation {
   documentId: string;
-  tenantId: string;
+  userId: string;
   filename: string;
   chunkIndex: number;
   snippet: string;

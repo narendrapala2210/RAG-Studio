@@ -15,7 +15,7 @@ import { createRateLimiter } from '../src/middleware/rate-limiter.middleware.js'
 import { DocumentChunk, SearchResult } from '../src/types/index.js';
 
 async function runTests() {
-  console.log('🧪 Starting Automated RAG Hardening Verification Tests...\n');
+  console.log('🧪 Starting Automated RAG User Isolation Verification Tests...\n');
 
   // 1. Test Text Extraction
   console.log('Test 1: File Text Extraction');
@@ -32,80 +32,76 @@ async function runTests() {
     await fs.unlink(tempTestPath).catch(() => {});
   }
 
-  // 2. Test Recursive Chunking with Tenant Context
-  console.log('Test 2: Recursive Character Chunking & Tenant Attachment');
+  // 2. Test Recursive Chunking with User Context
+  console.log('Test 2: Recursive Character Chunking & User Attachment');
   const chunks = chunkText(extracted.text, 'doc_test1', 'temp_test_doc.md', {
     chunkSize: 120,
     chunkOverlap: 30,
-    tenantId: 'tenant_alpha',
-    userId: 'user_123',
+    userId: 'user_alice',
   });
   assert(chunks.length >= 3, `Expected at least 3 chunks, got ${chunks.length}`);
   assert(chunks[0].chunkIndex === 1, 'First chunk index should be 1');
-  assert(chunks[0].tenantId === 'tenant_alpha', 'Chunk tenantId must match');
-  assert(chunks[0].userId === 'user_123', 'Chunk userId must match');
+  assert(chunks[0].userId === 'user_alice', 'Chunk userId must match user_alice');
   assert(chunks[0].totalChunks === chunks.length, 'Total chunks should match array length');
   assert(chunks[1].text.includes('...'), 'Overlapped chunk should contain overlap marker');
-  console.log(`  ✓ Successfully generated ${chunks.length} chunks with tenant metadata & overlap.\n`);
+  console.log(`  ✓ Successfully generated ${chunks.length} chunks with user metadata & overlap.\n`);
 
-  // 3. Test Multi-Tenant Vector Store Isolation
-  console.log('Test 3: Multi-Tenant Vector Store Isolation');
+  // 3. Test User-Level Vector Store Isolation
+  console.log('Test 3: User-Level Vector Store Isolation');
   const localStore = new LocalVectorStore('./data/test-storage');
   await localStore.init(3);
 
   const testChunks: DocumentChunk[] = [
     {
-      id: 'c1_alpha',
-      documentId: 'd1',
-      tenantId: 'tenant_alpha',
-      userId: 'user_a',
-      filename: 'confidential_alpha.txt',
+      id: 'c1_alice',
+      documentId: 'd_alice',
+      userId: 'user_alice',
+      filename: 'alice_notes.txt',
       chunkIndex: 1,
       totalChunks: 1,
-      text: 'Alpha Corp confidential merger details',
+      text: 'Alice personal tax documents and medical notes',
       vector: [1.0, 0.0, 0.0],
     },
     {
-      id: 'c2_beta',
-      documentId: 'd2',
-      tenantId: 'tenant_beta',
-      userId: 'user_b',
-      filename: 'confidential_beta.txt',
+      id: 'c2_bob',
+      documentId: 'd_bob',
+      userId: 'user_bob',
+      filename: 'bob_records.txt',
       chunkIndex: 1,
       totalChunks: 1,
-      text: 'Beta Inc confidential payroll numbers',
+      text: 'Bob personal banking statements and housing deeds',
       vector: [1.0, 0.0, 0.0],
     },
   ];
 
   await localStore.upsertChunks(testChunks);
 
-  // Tenant Alpha query
-  const alphaResults = await localStore.search([1.0, 0.0, 0.0], 5, { tenantId: 'tenant_alpha' });
-  assert(alphaResults.length === 1, 'Tenant Alpha should only see 1 chunk');
-  assert(alphaResults[0].chunk.tenantId === 'tenant_alpha', 'Must belong to tenant_alpha');
-  assert(alphaResults[0].chunk.id === 'c1_alpha', 'Must be chunk c1_alpha');
+  // User Alice query
+  const aliceResults = await localStore.search([1.0, 0.0, 0.0], 5, { userId: 'user_alice' });
+  assert(aliceResults.length === 1, 'User Alice should only see 1 chunk');
+  assert(aliceResults[0].chunk.userId === 'user_alice', 'Must belong to user_alice');
+  assert(aliceResults[0].chunk.id === 'c1_alice', 'Must be chunk c1_alice');
 
-  // Tenant Beta query
-  const betaResults = await localStore.search([1.0, 0.0, 0.0], 5, { tenantId: 'tenant_beta' });
-  assert(betaResults.length === 1, 'Tenant Beta should only see 1 chunk');
-  assert(betaResults[0].chunk.tenantId === 'tenant_beta', 'Must belong to tenant_beta');
-  assert(betaResults[0].chunk.id === 'c2_beta', 'Must be chunk c2_beta');
+  // User Bob query
+  const bobResults = await localStore.search([1.0, 0.0, 0.0], 5, { userId: 'user_bob' });
+  assert(bobResults.length === 1, 'User Bob should only see 1 chunk');
+  assert(bobResults[0].chunk.userId === 'user_bob', 'Must belong to user_bob');
+  assert(bobResults[0].chunk.id === 'c2_bob', 'Must be chunk c2_bob');
 
-  // Tenant Alpha list
-  const alphaDocs = await localStore.listDocuments({ tenantId: 'tenant_alpha' });
-  assert(alphaDocs.length === 1 && alphaDocs[0].documentId === 'd1', 'Tenant Alpha sees only d1');
+  // User Alice doc list
+  const aliceDocs = await localStore.listDocuments({ userId: 'user_alice' });
+  assert(aliceDocs.length === 1 && aliceDocs[0].documentId === 'd_alice', 'Alice sees only her own docs');
 
   // Clean up
-  await localStore.deleteDocument('d1', { tenantId: 'tenant_alpha' });
-  await localStore.deleteDocument('d2', { tenantId: 'tenant_beta' });
-  console.log('  ✓ Multi-tenant data segregation verified: Cross-tenant data leakage is completely blocked.\n');
+  await localStore.deleteDocument('d_alice', { userId: 'user_alice' });
+  await localStore.deleteDocument('d_bob', { userId: 'user_bob' });
+  console.log('  ✓ User data segregation verified: Cross-user data leakage is completely blocked.\n');
 
-  // 4. Test Redis & In-Memory Query Cache
-  console.log('Test 4: Query Cache (TTL & Invalidation)');
+  // 4. Test User Query Cache
+  console.log('Test 4: User Query Cache (TTL & Invalidation)');
   const testQuestion = 'What is the gross earnings?';
   await queryCache.setCached(
-    'tenant_alpha',
+    'user_alice',
     'ollama',
     'local',
     testQuestion,
@@ -113,19 +109,19 @@ async function runTests() {
     60
   );
 
-  const cachedResult = await queryCache.getCached('tenant_alpha', 'ollama', 'local', testQuestion);
+  const cachedResult = await queryCache.getCached('user_alice', 'ollama', 'local', testQuestion);
   assert(cachedResult !== null, 'Cache hit expected');
   assert(cachedResult?.answer.includes('36,000'), 'Cached answer should match');
 
-  // Different tenant cache isolation
-  const betaCache = await queryCache.getCached('tenant_beta', 'ollama', 'local', testQuestion);
-  assert(betaCache === null, 'Tenant Beta must have cache miss');
+  // Different user cache isolation
+  const bobCache = await queryCache.getCached('user_bob', 'ollama', 'local', testQuestion);
+  assert(bobCache === null, 'User Bob must have cache miss');
 
   // Invalidation test
-  await queryCache.invalidateTenant('tenant_alpha');
-  const afterInvalidate = await queryCache.getCached('tenant_alpha', 'ollama', 'local', testQuestion);
+  await queryCache.invalidateUser('user_alice');
+  const afterInvalidate = await queryCache.getCached('user_alice', 'ollama', 'local', testQuestion);
   assert(afterInvalidate === null, 'Cache should be invalidated');
-  console.log('  ✓ Query caching verified with fast retrieval and tenant-scoped invalidation.\n');
+  console.log('  ✓ Query caching verified with fast retrieval and user-scoped invalidation.\n');
 
   // 5. Test BM25 Lexical & Reciprocal Rank Fusion (Hybrid Search)
   console.log('Test 5: BM25 Search & Reciprocal Rank Fusion (RRF)');
@@ -133,7 +129,6 @@ async function runTests() {
     {
       id: 'bm1',
       documentId: 'doc_bm',
-      tenantId: 'tenant_test',
       userId: 'user_test',
       filename: 'salary.pdf',
       chunkIndex: 1,
@@ -143,7 +138,6 @@ async function runTests() {
     {
       id: 'bm2',
       documentId: 'doc_bm',
-      tenantId: 'tenant_test',
       userId: 'user_test',
       filename: 'handbook.pdf',
       chunkIndex: 2,
@@ -153,18 +147,18 @@ async function runTests() {
   ];
 
   bm25Service.indexChunks(bm25Chunks);
-  const bm25Matches = bm25Service.search('Narendra monthly salary', 2, 'tenant_test');
+  const bm25Matches = bm25Service.search('Narendra monthly salary', 2, 'user_test');
   assert(bm25Matches.length > 0, 'BM25 should match salary keywords');
   assert(bm25Matches[0].chunk.id === 'bm1', 'Top BM25 result should be bm1');
   console.log(`  ✓ BM25 lexical match: '${bm25Matches[0].chunk.id}' scored ${bm25Matches[0].score.toFixed(3)}`);
 
   // Test RRF Fusion
   const mockDense: SearchResult[] = [
-    { chunk: bm25Chunks[1], score: 0.85 }, // Handbook had vector alignment
+    { chunk: bm25Chunks[1], score: 0.85 },
     { chunk: bm25Chunks[0], score: 0.70 },
   ];
   const mockSparse: SearchResult[] = [
-    { chunk: bm25Chunks[0], score: 0.95 }, // Exact keyword match for Narendra salary
+    { chunk: bm25Chunks[0], score: 0.95 },
     { chunk: bm25Chunks[1], score: 0.10 },
   ];
 
@@ -185,7 +179,7 @@ async function runTests() {
   console.log('Test 7: Rate Limiter Middleware');
   const limiter = createRateLimiter({ windowMs: 1000, maxRequests: 2 });
   let nextCalled = 0;
-  const mockReq: any = { ip: '127.0.0.1', userContext: { tenantId: 'tenant_t' } };
+  const mockReq: any = { ip: '127.0.0.1', userContext: { userId: 'user_t' } };
   const mockRes: any = {
     statusCode: 200,
     setHeader: () => {},
@@ -207,7 +201,7 @@ async function runTests() {
   console.log('  ✓ Rate limiter verified: throttled excess requests with HTTP 429.\n');
 
   console.log('====================================================');
-  console.log('🎉 ALL 7 TEST SUITES PASSED WITH 100% SUCCESS!');
+  console.log('🎉 ALL 7 USER ISOLATION TESTS PASSED WITH 100% SUCCESS!');
   console.log('====================================================');
 }
 

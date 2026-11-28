@@ -8,7 +8,6 @@ export interface IngestionJobData {
   originalFilename: string;
   llmProvider: string;
   vectorStore: string;
-  tenantId?: string;
   userId?: string;
   submittedAt: string;
 }

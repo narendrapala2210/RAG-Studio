@@ -54,6 +54,13 @@ function setupEventListeners() {
     loadDocuments();
   });
 
+  const userInput = document.getElementById('userInput');
+  if (userInput) {
+    userInput.addEventListener('change', () => {
+      loadDocuments();
+    });
+  }
+
   // Dropzone
   dropzone.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', handleFileSelect);
@@ -137,9 +144,9 @@ async function checkHealth() {
 }
 
 // File Upload
-function getTenantId() {
-  const el = document.getElementById('tenantInput');
-  return el ? el.value.trim() || 'default_tenant' : 'default_tenant';
+function getUserId() {
+  const el = document.getElementById('userInput');
+  return el ? el.value.trim() || 'default_user' : 'default_user';
 }
 
 function handleFileSelect(e) {
@@ -149,22 +156,22 @@ function handleFileSelect(e) {
 }
 
 async function uploadFile(file) {
-  const tenantId = getTenantId();
+  const userId = getUserId();
   const formData = new FormData();
   formData.append('file', file);
   formData.append('llmProvider', selectedLLM);
   formData.append('vectorStore', selectedVectorStore);
-  formData.append('tenantId', tenantId);
+  formData.append('userId', userId);
 
   uploadFeedback.classList.remove('hidden');
   if (uploadProgressBar) uploadProgressBar.style.width = '5%';
-  uploadFeedbackText.textContent = `Uploading "${file.name}" for [${tenantId}]...`;
+  uploadFeedbackText.textContent = `Uploading "${file.name}" for [${userId}]...`;
 
   try {
     const res = await fetch('/api/documents/upload', {
       method: 'POST',
       headers: {
-        'x-tenant-id': tenantId,
+        'x-user-id': userId,
       },
       body: formData,
     });
@@ -241,10 +248,10 @@ function pollJobProgress(jobId, filename) {
 
 // Load Document List
 async function loadDocuments() {
-  const tenantId = getTenantId();
+  const userId = getUserId();
   try {
-    const res = await fetch(`/api/documents?vectorStore=${selectedVectorStore}&tenantId=${encodeURIComponent(tenantId)}`, {
-      headers: { 'x-tenant-id': tenantId },
+    const res = await fetch(`/api/documents?vectorStore=${selectedVectorStore}&userId=${encodeURIComponent(userId)}`, {
+      headers: { 'x-user-id': userId },
     });
     const data = await res.json();
 
@@ -255,7 +262,7 @@ async function loadDocuments() {
         <div class="doc-item" data-id="${doc.documentId}">
           <div class="doc-info">
             <div class="doc-name" title="${doc.filename}">${doc.filename}</div>
-            <div class="doc-meta">${doc.chunkCount} chunks • ${(doc.totalChars / 1024).toFixed(1)} KB • [${doc.tenantId || tenantId}]</div>
+            <div class="doc-meta">${doc.chunkCount} chunks • ${(doc.totalChars / 1024).toFixed(1)} KB • [${doc.userId || userId}]</div>
           </div>
           <button class="delete-btn" onclick="deleteDocument('${doc.documentId}')" title="Delete Document">🗑️</button>
         </div>
@@ -263,7 +270,7 @@ async function loadDocuments() {
         )
         .join('');
     } else {
-      documentList.innerHTML = `<div class="empty-state">No documents indexed for [${tenantId}] in ${selectedVectorStore} yet.</div>`;
+      documentList.innerHTML = `<div class="empty-state">No documents indexed for [${userId}] in ${selectedVectorStore} yet.</div>`;
     }
   } catch (err) {
     documentList.innerHTML = `<div class="empty-state">Failed to load documents.</div>`;
@@ -273,11 +280,11 @@ async function loadDocuments() {
 // Delete Document
 window.deleteDocument = async function (documentId) {
   if (!confirm('Are you sure you want to delete this document from the vector store?')) return;
-  const tenantId = getTenantId();
+  const userId = getUserId();
   try {
-    const res = await fetch(`/api/documents/${documentId}?vectorStore=${selectedVectorStore}&tenantId=${encodeURIComponent(tenantId)}`, {
+    const res = await fetch(`/api/documents/${documentId}?vectorStore=${selectedVectorStore}&userId=${encodeURIComponent(userId)}`, {
       method: 'DELETE',
-      headers: { 'x-tenant-id': tenantId },
+      headers: { 'x-user-id': userId },
     });
     const data = await res.json();
     if (data.success) {
@@ -294,7 +301,7 @@ async function handleChatSubmit(e) {
   const question = queryInput.value.trim();
   if (!question || isStreaming) return;
 
-  const tenantId = getTenantId();
+  const userId = getUserId();
 
   // Add user message
   appendMessage('user', question);
@@ -332,14 +339,14 @@ async function handleChatSubmit(e) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-tenant-id': tenantId,
+        'x-user-id': userId,
       },
       body: JSON.stringify({
         question,
         llmProvider: selectedLLM,
         vectorStore: selectedVectorStore,
         topK: 4,
-        tenantId,
+        userId,
       }),
     });
 

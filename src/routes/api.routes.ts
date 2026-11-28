@@ -18,7 +18,7 @@ import { createRateLimiter } from '../middleware/rate-limiter.middleware.js';
 
 const router = express.Router();
 
-// Apply Multi-Tenant Auth Context to all API routes
+// Apply User Auth Context to all API routes
 router.use(authContextMiddleware);
 
 // Ensure uploads folder exists

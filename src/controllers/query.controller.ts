@@ -15,7 +15,7 @@ export async function searchChunks(req: Request, res: Response) {
       return res.status(400).json({ error: 'A search query string is required' });
     }
 
-    const userContext = req.userContext || { tenantId: 'default_tenant', userId: 'default_user' };
+    const userContext = req.userContext || { userId: 'default_user' };
 
     const results = await ragService.retrieveRelevantChunks(query, {
       topK: topK ? Number(topK) : 4,
@@ -26,7 +26,7 @@ export async function searchChunks(req: Request, res: Response) {
 
     return res.status(200).json({
       success: true,
-      tenantId: userContext.tenantId,
+      userId: userContext.userId,
       query,
       resultsCount: results.length,
       results,
@@ -44,7 +44,7 @@ export async function streamChat(req: Request, res: Response) {
     return res.status(400).json({ error: 'A question string is required' });
   }
 
-  const userContext = req.userContext || { tenantId: 'default_tenant', userId: 'default_user' };
+  const userContext = req.userContext || { userId: 'default_user' };
   const targetLLM = llmProvider || 'ollama';
   const targetStore = vectorStore || 'local';
 
@@ -61,17 +61,17 @@ export async function streamChat(req: Request, res: Response) {
   // 1. Fast Cache Check (<50ms latency)
   const startTime = Date.now();
   try {
-    const cached = await queryCache.getCached(userContext.tenantId, targetLLM, targetStore, question);
+    const cached = await queryCache.getCached(userContext.userId, targetLLM, targetStore, question);
     if (cached) {
       const latencyMs = Date.now() - startTime;
       sendEvent('init', {
         cached: true,
         latencyMs,
-        tenantId: userContext.tenantId,
+        userId: userContext.userId,
         question,
         timestamp: new Date().toISOString(),
       });
-      sendEvent('cache_hit', { latencyMs, tenantId: userContext.tenantId });
+      sendEvent('cache_hit', { latencyMs, userId: userContext.userId });
       sendEvent('citations', { citations: cached.citations });
       sendEvent('delta', { token: cached.answer });
       sendEvent('done', { completed: true, cached: true });
@@ -106,7 +106,7 @@ export async function streamChat(req: Request, res: Response) {
     sendEvent('init', {
       sessionId,
       queued: true,
-      tenantId: userContext.tenantId,
+      userId: userContext.userId,
       llmProvider: targetLLM,
       vectorStore: targetStore,
       question,
@@ -139,7 +139,6 @@ export async function streamChat(req: Request, res: Response) {
         llmProvider: targetLLM,
         vectorStore: targetStore,
         topK: topK ? Number(topK) : 4,
-        tenantId: userContext.tenantId,
         userId: userContext.userId,
       });
     } catch (err: any) {
@@ -152,7 +151,7 @@ export async function streamChat(req: Request, res: Response) {
     // Direct Fallback Path if Redis is offline
     sendEvent('init', {
       queued: false,
-      tenantId: userContext.tenantId,
+      userId: userContext.userId,
       llmProvider: targetLLM,
       vectorStore: targetStore,
       question,

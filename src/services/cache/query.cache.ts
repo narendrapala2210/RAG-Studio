@@ -4,7 +4,7 @@ import { checkRedisHealth, createRedisClient } from '../../config/redis.js';
 export interface CachedResponse {
   answer: string;
   citations: any[];
-  tenantId: string;
+  userId: string;
   cachedAt: string;
 }
 
@@ -12,19 +12,19 @@ export class QueryCacheService {
   private defaultTTL = 3600; // 1 hour TTL
   private memoryFallback = new Map<string, { data: CachedResponse; expiresAt: number }>();
 
-  private computeHash(tenantId: string, llmProvider: string, vectorStore: string, question: string): string {
+  private computeHash(userId: string, llmProvider: string, vectorStore: string, question: string): string {
     const normalized = question.toLowerCase().trim().replace(/\s+/g, ' ');
-    const hash = crypto.createHash('sha256').update(`${tenantId}:${llmProvider}:${vectorStore}:${normalized}`).digest('hex');
-    return `cache:rag:${tenantId}:${hash.slice(0, 32)}`;
+    const hash = crypto.createHash('sha256').update(`${userId}:${llmProvider}:${vectorStore}:${normalized}`).digest('hex');
+    return `cache:rag:${userId}:${hash.slice(0, 32)}`;
   }
 
   async getCached(
-    tenantId: string,
+    userId: string,
     llmProvider: string,
     vectorStore: string,
     question: string
   ): Promise<CachedResponse | null> {
-    const key = this.computeHash(tenantId, llmProvider, vectorStore, question);
+    const key = this.computeHash(userId, llmProvider, vectorStore, question);
 
     try {
       const redisHealth = await checkRedisHealth();
@@ -52,18 +52,18 @@ export class QueryCacheService {
   }
 
   async setCached(
-    tenantId: string,
+    userId: string,
     llmProvider: string,
     vectorStore: string,
     question: string,
     data: { answer: string; citations: any[] },
     ttlSeconds?: number
   ): Promise<void> {
-    const key = this.computeHash(tenantId, llmProvider, vectorStore, question);
+    const key = this.computeHash(userId, llmProvider, vectorStore, question);
     const ttl = ttlSeconds || this.defaultTTL;
     const payload: CachedResponse = {
       ...data,
-      tenantId,
+      userId,
       cachedAt: new Date().toISOString(),
     };
 
@@ -88,14 +88,14 @@ export class QueryCacheService {
     });
   }
 
-  async invalidateTenant(tenantId: string): Promise<number> {
+  async invalidateUser(userId: string): Promise<number> {
     let deletedCount = 0;
     try {
       const redisHealth = await checkRedisHealth();
       if (redisHealth.ok) {
         const redis = createRedisClient();
         try {
-          const pattern = `cache:rag:${tenantId}:*`;
+          const pattern = `cache:rag:${userId}:*`;
           const keys = await redis.keys(pattern);
           if (keys.length > 0) {
             deletedCount = await redis.del(...keys);
@@ -108,8 +108,8 @@ export class QueryCacheService {
       console.warn('[Cache] Redis invalidation error:', err);
     }
 
-    // Clear memory cache keys matching tenant
-    const prefix = `cache:rag:${tenantId}:`;
+    // Clear memory cache keys matching user
+    const prefix = `cache:rag:${userId}:`;
     for (const k of this.memoryFallback.keys()) {
       if (k.startsWith(prefix)) {
         this.memoryFallback.delete(k);
