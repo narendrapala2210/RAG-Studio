@@ -4,17 +4,14 @@ import multer from 'multer';
 import path from 'node:path';
 import {
   deleteDocument,
-  listDocuments,
-  uploadDocument,
-} from '../controllers/document.controller.js';
-import { getJobStatus } from '../controllers/job.controller.js';
-import {
+  getJobStatus,
   getSystemStatus,
+  listDocuments,
   searchChunks,
   streamChat,
-} from '../controllers/query.controller.js';
-import { authContextMiddleware } from '../middleware/auth.middleware.js';
-import { createRateLimiter } from '../middleware/rate-limiter.middleware.js';
+  uploadDocument,
+} from '../controllers/index.js';
+import { authContextMiddleware, createRateLimiter } from '../middleware/index.js';
 import authRouter from './auth.routes.js';
 
 const router = express.Router();

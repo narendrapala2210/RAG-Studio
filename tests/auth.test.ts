@@ -1,7 +1,6 @@
 import assert from 'node:assert';
 import fs from 'node:fs/promises';
-import { cryptoService } from '../src/services/auth/crypto.service.js';
-import { userStore } from '../src/services/auth/user.store.js';
+import { cryptoService, userStore } from '../src/services/auth/index.js';
 
 async function runAuthTests() {
   console.log('🧪 Starting Automated Auth System Verification Tests...\n');

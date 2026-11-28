@@ -1,11 +1,10 @@
 import crypto from 'node:crypto';
 import { Request, Response } from 'express';
-import { checkRedisHealth, createRedisClient } from '../config/redis.js';
-import { addChatJob } from '../queues/chat.queue.js';
-import { getChatStreamChannel } from '../queues/queue.constants.js';
-import { queryCache } from '../services/cache/query.cache.js';
+import { checkRedisHealth, createRedisClient } from '../config/index.js';
+import { addChatJob, getChatStreamChannel } from '../queues/index.js';
+import { queryCache } from '../services/cache/index.js';
 import { getProviderStatuses } from '../services/providers/index.js';
-import { ragService } from '../services/rag/rag.service.js';
+import { ragService } from '../services/rag/index.js';
 import { getVectorStoreStatuses } from '../services/vectorstore/index.js';
 
 export async function searchChunks(req: Request, res: Response) {

@@ -1,17 +1,19 @@
 import assert from 'node:assert';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { checkRedisHealth } from '../src/config/redis.js';
-import { chunkText } from '../src/services/ingestion/chunker.js';
-import { extractTextFromFile } from '../src/services/ingestion/extractor.js';
-import { getProviderStatuses } from '../src/services/providers/index.js';
-import { LocalVectorStore } from '../src/services/vectorstore/local.store.js';
-import { QdrantVectorStore } from '../src/services/vectorstore/qdrant.store.js';
-import { queryCache } from '../src/services/cache/query.cache.js';
-import { bm25Service } from '../src/services/search/bm25.service.js';
-import { reciprocalRankFusion } from '../src/services/search/rrf.ranker.js';
-import { defaultStorage } from '../src/services/storage/local.storage.js';
-import { createRateLimiter } from '../src/middleware/rate-limiter.middleware.js';
+import { checkRedisHealth } from '../src/config/index.js';
+import { createRateLimiter } from '../src/middleware/index.js';
+import {
+  bm25Service,
+  chunkText,
+  defaultStorage,
+  extractTextFromFile,
+  getProviderStatuses,
+  LocalVectorStore,
+  QdrantVectorStore,
+  queryCache,
+  reciprocalRankFusion,
+} from '../src/services/index.js';
 import { DocumentChunk, SearchResult } from '../src/types/index.js';
 
 async function runTests() {

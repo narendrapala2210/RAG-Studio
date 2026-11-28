@@ -2,10 +2,9 @@ import cors from 'cors';
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { env } from './config/env.js';
-import { checkRedisHealth } from './config/redis.js';
+import { env, checkRedisHealth } from './config/index.js';
 import { createBullBoardDashboard } from './dashboard/bull-board.js';
-import apiRouter from './routes/api.routes.js';
+import { apiRouter } from './routes/index.js';
 import { startWorkers } from './workers/index.js';
 
 const __filename = fileURLToPath(import.meta.url);

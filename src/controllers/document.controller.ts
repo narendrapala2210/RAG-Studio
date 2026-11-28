@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
 import { Request, Response } from 'express';
-import { checkRedisHealth } from '../config/redis.js';
-import { addIngestionJob } from '../queues/ingestion.queue.js';
-import { queryCache } from '../services/cache/query.cache.js';
-import { bm25Service } from '../services/search/bm25.service.js';
-import { ragService } from '../services/rag/rag.service.js';
+import { checkRedisHealth } from '../config/index.js';
+import { addIngestionJob } from '../queues/index.js';
+import { queryCache } from '../services/cache/index.js';
+import { ragService } from '../services/rag/index.js';
+import { bm25Service } from '../services/search/index.js';
 import { getVectorStore } from '../services/vectorstore/index.js';
 
 export async function uploadDocument(req: Request, res: Response) {
