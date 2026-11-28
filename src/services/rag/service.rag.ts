@@ -5,7 +5,7 @@ import { Citation, DocumentChunk, IngestionResult, SearchResult, UserContext } f
 import { getEmbeddingProvider, getLLMProvider } from '../providers';
 import { getVectorStore } from '../vectorstore';
 import { chunkText, extractTextFromFile } from '../ingestion';
-import { bm25Service, reciprocalRankFusion } from '../search';
+import { bm25Service, reciprocalRankFusion, rerankerService } from '../search';
 import { queryCache } from '../cache';
 
 export class RAGService {
@@ -83,40 +83,52 @@ export class RAGService {
       topK?: number;
       userContext?: UserContext;
       useHybrid?: boolean;
+      useReranker?: boolean;
     }
   ): Promise<SearchResult[]> {
     const topK = options?.topK || 4;
     const userId = options?.userContext?.userId || 'default_user';
     const useHybrid = options?.useHybrid ?? true;
+    const useReranker = options?.useReranker ?? true;
+
+    // Stage 1 candidate pool size (e.g. 16 or topK * 4)
+    const candidateLimit = Math.max(topK * 4, 16);
 
     const embeddingProvider = getEmbeddingProvider(options?.llmProvider);
     const vectorStore = getVectorStore(options?.vectorStore);
 
     // 1. Embed query & perform Dense Vector Search
     const queryVector = await embeddingProvider.embedText(query);
-    const denseResults = await vectorStore.search(queryVector, topK * 2, { userId });
+    const denseResults = await vectorStore.search(queryVector, candidateLimit, { userId });
 
-    // If hybrid is disabled, return vector results directly
+    let candidates: SearchResult[];
+
+    // If hybrid is disabled, use dense results directly
     if (!useHybrid) {
-      return denseResults.slice(0, topK);
+      candidates = denseResults;
+    } else {
+      // 2. Perform Sparse BM25 Search
+      const sparseResults = bm25Service.search(query, candidateLimit, userId);
+
+      // If no BM25 matches yet, fall back cleanly to dense
+      if (sparseResults.length === 0) {
+        candidates = denseResults;
+      } else {
+        // 3. Fuse rankings with Reciprocal Rank Fusion (RRF)
+        candidates = reciprocalRankFusion(denseResults, sparseResults, candidateLimit, {
+          k: 60,
+          denseWeight: 0.6,
+          sparseWeight: 0.4,
+        });
+      }
     }
 
-    // 2. Perform Sparse BM25 Search
-    const sparseResults = bm25Service.search(query, topK * 2, userId);
-
-    // If no BM25 matches yet (e.g. fresh restart before re-indexing), fall back cleanly to dense
-    if (sparseResults.length === 0) {
-      return denseResults.slice(0, topK);
+    // 4. Stage 2: Precision Cross-Encoder Reranking
+    if (useReranker && candidates.length > 0) {
+      return rerankerService.rerank(query, candidates, topK);
     }
 
-    // 3. Fuse rankings with Reciprocal Rank Fusion (RRF)
-    const fused = reciprocalRankFusion(denseResults, sparseResults, topK, {
-      k: 60,
-      denseWeight: 0.6,
-      sparseWeight: 0.4,
-    });
-
-    return fused;
+    return candidates.slice(0, topK);
   }
 
   formatContext(results: SearchResult[]): { contextText: string; citations: Citation[] } {
