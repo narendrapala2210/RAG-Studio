@@ -9,6 +9,8 @@ import { chunkText } from '../services/ingestion/chunker.js';
 import { extractTextFromFile } from '../services/ingestion/extractor.js';
 import { getEmbeddingProvider } from '../services/providers/index.js';
 import { getVectorStore } from '../services/vectorstore/index.js';
+import { bm25Service } from '../services/search/bm25.service.js';
+import { queryCache } from '../services/cache/query.cache.js';
 import { DocumentChunk, IngestionResult } from '../types/index.js';
 
 export function createIngestionWorker(): Worker<IngestionJobData, IngestionResult> {
@@ -16,10 +18,10 @@ export function createIngestionWorker(): Worker<IngestionJobData, IngestionResul
     QUEUES.INGESTION,
     async (job: Job<IngestionJobData>) => {
       const startTime = Date.now();
-      const { filePath, originalFilename, llmProvider, vectorStore: storeName } = job.data;
+      const { filePath, originalFilename, llmProvider, vectorStore: storeName, tenantId = 'default_tenant', userId = 'default_user' } = job.data;
       const documentId = `doc_${crypto.randomUUID().slice(0, 8)}`;
 
-      console.log(`[Worker:Ingestion] Starting job ${job.id} for file '${originalFilename}'`);
+      console.log(`[Worker:Ingestion] Starting job ${job.id} for file '${originalFilename}' [tenant: ${tenantId}]`);
 
       try {
         // Step 1: Extract Text
@@ -44,6 +46,8 @@ export function createIngestionWorker(): Worker<IngestionJobData, IngestionResul
         const chunks: DocumentChunk[] = chunkText(extracted.text, documentId, originalFilename, {
           chunkSize: env.CHUNK_SIZE,
           chunkOverlap: env.CHUNK_OVERLAP,
+          tenantId,
+          userId,
         });
 
         if (chunks.length === 0) {
@@ -75,6 +79,12 @@ export function createIngestionWorker(): Worker<IngestionJobData, IngestionResul
         const vectorStore = getVectorStore(storeName);
         await vectorStore.upsertChunks(chunks);
 
+        // Index in BM25 for hybrid search
+        bm25Service.indexChunks(chunks);
+
+        // Invalidate tenant cache
+        await queryCache.invalidateTenant(tenantId);
+
         // Step 5: Clean up staged uploaded file
         try {
           await fs.unlink(filePath);
@@ -83,6 +93,8 @@ export function createIngestionWorker(): Worker<IngestionJobData, IngestionResul
         const processingTimeMs = Date.now() - startTime;
         const result: IngestionResult = {
           documentId,
+          tenantId,
+          userId,
           filename: originalFilename,
           chunksCount: chunks.length,
           charCount: extracted.charCount,

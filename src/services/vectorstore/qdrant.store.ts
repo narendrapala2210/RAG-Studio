@@ -1,6 +1,6 @@
 import { QdrantClient } from '@qdrant/js-client-rest';
 import { env } from '../../config/env.js';
-import { DocumentChunk, SearchResult } from '../../types/index.js';
+import { DocumentChunk, SearchFilter, SearchResult } from '../../types/index.js';
 import { DocumentSummary, VectorStore } from './types.js';
 
 export class QdrantVectorStore implements VectorStore {
@@ -34,19 +34,18 @@ export class QdrantVectorStore implements VectorStore {
       }
       this.initialized = true;
     } catch (err: any) {
-      console.warn(`[Qdrant] Warning during init: ${err.message}`);
+      console.error('Failed to init Qdrant collection:', err);
       throw err;
     }
   }
 
   async upsertChunks(chunks: DocumentChunk[]): Promise<void> {
     if (chunks.length === 0) return;
-    const dimension = chunks[0].vector?.length || 768;
-    await this.init(dimension);
+    const dim = chunks[0].vector?.length || 768;
+    await this.init(dim);
 
-    // Qdrant requires points format
     const points = chunks.map((chunk) => {
-      // Qdrant point id must be a UUID or integer. Generate a numeric hash or pseudo-UUID if chunk.id isn't UUID.
+      // Clean chunk.id to 32 hex/alnum chars for a valid deterministic UUID
       const idStr = chunk.id.replace(/[^a-zA-Z0-9-]/g, '').slice(0, 32);
       // Generate a reproducible pseudo UUID format 8-4-4-4-12
       const padded = (idStr + '00000000000000000000000000000000').slice(0, 32);
@@ -58,6 +57,8 @@ export class QdrantVectorStore implements VectorStore {
         payload: {
           chunkId: chunk.id,
           documentId: chunk.documentId,
+          tenantId: chunk.tenantId || 'default_tenant',
+          userId: chunk.userId || 'default_user',
           filename: chunk.filename,
           chunkIndex: chunk.chunkIndex,
           totalChunks: chunk.totalChunks,
@@ -73,12 +74,26 @@ export class QdrantVectorStore implements VectorStore {
     });
   }
 
-  async search(queryVector: number[], limit = 4): Promise<SearchResult[]> {
+  async search(queryVector: number[], limit = 4, filter?: SearchFilter): Promise<SearchResult[]> {
     await this.init(queryVector.length);
+
+    const qdrantFilter: any = {};
+    const mustConditions: any[] = [];
+
+    if (filter?.tenantId) {
+      mustConditions.push({ key: 'tenantId', match: { value: filter.tenantId } });
+    }
+    if (filter?.userId) {
+      mustConditions.push({ key: 'userId', match: { value: filter.userId } });
+    }
+    if (mustConditions.length > 0) {
+      qdrantFilter.must = mustConditions;
+    }
 
     const response = await this.client.query(this.collectionName, {
       query: queryVector,
       limit,
+      filter: mustConditions.length > 0 ? qdrantFilter : undefined,
       with_payload: true,
     });
 
@@ -88,6 +103,8 @@ export class QdrantVectorStore implements VectorStore {
         chunk: {
           id: payload.chunkId,
           documentId: payload.documentId,
+          tenantId: payload.tenantId || 'default_tenant',
+          userId: payload.userId || 'default_user',
           filename: payload.filename,
           chunkIndex: payload.chunkIndex,
           totalChunks: payload.totalChunks,
@@ -99,22 +116,30 @@ export class QdrantVectorStore implements VectorStore {
     });
   }
 
-  async listDocuments(): Promise<DocumentSummary[]> {
+  async listDocuments(filter?: SearchFilter): Promise<DocumentSummary[]> {
     try {
       await this.init(768);
+      const scrollFilter: any = {};
+      if (filter?.tenantId) {
+        scrollFilter.must = [{ key: 'tenantId', match: { value: filter.tenantId } }];
+      }
+
       // Scroll through collection to aggregate document stats
       const scrollRes = await this.client.scroll(this.collectionName, {
         limit: 1000,
+        filter: filter?.tenantId ? scrollFilter : undefined,
         with_payload: true,
       });
 
-      const map = new Map<string, { filename: string; chunkCount: number; totalChars: number }>();
+      const map = new Map<string, { filename: string; tenantId: string; userId: string; chunkCount: number; totalChars: number }>();
       for (const point of scrollRes.points) {
         const payload = point.payload as any;
         if (!payload) continue;
         const docId = payload.documentId;
         const existing = map.get(docId) || {
           filename: payload.filename,
+          tenantId: payload.tenantId || 'default_tenant',
+          userId: payload.userId || 'default_user',
           chunkCount: 0,
           totalChars: 0,
         };
@@ -126,6 +151,8 @@ export class QdrantVectorStore implements VectorStore {
       return Array.from(map.entries()).map(([documentId, val]) => ({
         documentId,
         filename: val.filename,
+        tenantId: val.tenantId,
+        userId: val.userId,
         chunkCount: val.chunkCount,
         totalChars: val.totalChars,
       }));
@@ -134,16 +161,16 @@ export class QdrantVectorStore implements VectorStore {
     }
   }
 
-  async deleteDocument(documentId: string): Promise<void> {
+  async deleteDocument(documentId: string, filter?: SearchFilter): Promise<void> {
     await this.init(768);
+    const mustConditions: any[] = [{ key: 'documentId', match: { value: documentId } }];
+    if (filter?.tenantId) {
+      mustConditions.push({ key: 'tenantId', match: { value: filter.tenantId } });
+    }
+
     await this.client.delete(this.collectionName, {
       filter: {
-        must: [
-          {
-            key: 'documentId',
-            match: { value: documentId },
-          },
-        ],
+        must: mustConditions,
       },
     });
   }
@@ -158,7 +185,7 @@ export class QdrantVectorStore implements VectorStore {
     } catch (err: any) {
       return {
         ok: false,
-        message: `Qdrant not reachable at ${env.QDRANT_URL}. Ensure Qdrant is running or use Local/LanceDB store.`,
+        message: `Qdrant not reachable at ${env.QDRANT_URL}. Ensure Qdrant is running or use Local store.`,
       };
     }
   }

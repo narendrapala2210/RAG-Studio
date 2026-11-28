@@ -13,8 +13,13 @@ import {
   searchChunks,
   streamChat,
 } from '../controllers/query.controller.js';
+import { authContextMiddleware } from '../middleware/auth.middleware.js';
+import { createRateLimiter } from '../middleware/rate-limiter.middleware.js';
 
 const router = express.Router();
+
+// Apply Multi-Tenant Auth Context to all API routes
+router.use(authContextMiddleware);
 
 // Ensure uploads folder exists
 const uploadDir = path.resolve('./uploads');
@@ -36,8 +41,21 @@ const upload = multer({
   limits: { fileSize: 25 * 1024 * 1024 }, // 25 MB limit
 });
 
+// Rate limiters
+const uploadLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  maxRequests: 20,
+  message: 'Upload limit reached (20 uploads/min). Please try again shortly.',
+});
+
+const queryLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  maxRequests: 60,
+  message: 'Query rate limit reached (60 requests/min). Please try again shortly.',
+});
+
 // Document endpoints
-router.post('/documents/upload', upload.single('file'), uploadDocument);
+router.post('/documents/upload', uploadLimiter, upload.single('file'), uploadDocument);
 router.get('/documents', listDocuments);
 router.delete('/documents/:documentId', deleteDocument);
 
@@ -45,8 +63,8 @@ router.delete('/documents/:documentId', deleteDocument);
 router.get('/jobs/:jobId', getJobStatus);
 
 // Query endpoints
-router.post('/query/search', searchChunks);
-router.post('/query/chat', streamChat);
+router.post('/query/search', queryLimiter, searchChunks);
+router.post('/query/chat', queryLimiter, streamChat);
 
 // Health & System Status
 router.get('/status', getSystemStatus);

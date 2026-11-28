@@ -37,6 +37,10 @@
             <option value="qdrant">Qdrant (Docker Compose)</option>
           </select>
         </div>
+        <div class="control-group">
+          <label for="tenantInput">Tenant Context</label>
+          <input type="text" id="tenantInput" value="company-a" style="background:#1a2234; border:1px solid #2d3748; border-radius:6px; color:#f3f4f6; padding:6px 10px; font-size:12px; width:100px;" title="Multi-tenant workspace isolation ID" />
+        </div>
         <button id="refreshStatusBtn" class="icon-btn" title="Check Provider Connections">🔄</button>
         <a href="/admin/queues" target="_blank" class="queue-dash-link" title="Open BullMQ Queue Monitoring Dashboard">
           📊 Queues

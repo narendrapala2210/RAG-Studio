@@ -137,6 +137,11 @@ async function checkHealth() {
 }
 
 // File Upload
+function getTenantId() {
+  const el = document.getElementById('tenantInput');
+  return el ? el.value.trim() || 'default_tenant' : 'default_tenant';
+}
+
 function handleFileSelect(e) {
   if (e.target.files && e.target.files[0]) {
     uploadFile(e.target.files[0]);
@@ -144,18 +149,23 @@ function handleFileSelect(e) {
 }
 
 async function uploadFile(file) {
+  const tenantId = getTenantId();
   const formData = new FormData();
   formData.append('file', file);
   formData.append('llmProvider', selectedLLM);
   formData.append('vectorStore', selectedVectorStore);
+  formData.append('tenantId', tenantId);
 
   uploadFeedback.classList.remove('hidden');
   if (uploadProgressBar) uploadProgressBar.style.width = '5%';
-  uploadFeedbackText.textContent = `Uploading "${file.name}"...`;
+  uploadFeedbackText.textContent = `Uploading "${file.name}" for [${tenantId}]...`;
 
   try {
     const res = await fetch('/api/documents/upload', {
       method: 'POST',
+      headers: {
+        'x-tenant-id': tenantId,
+      },
       body: formData,
     });
     const result = await res.json();
@@ -231,8 +241,11 @@ function pollJobProgress(jobId, filename) {
 
 // Load Document List
 async function loadDocuments() {
+  const tenantId = getTenantId();
   try {
-    const res = await fetch(`/api/documents?vectorStore=${selectedVectorStore}`);
+    const res = await fetch(`/api/documents?vectorStore=${selectedVectorStore}&tenantId=${encodeURIComponent(tenantId)}`, {
+      headers: { 'x-tenant-id': tenantId },
+    });
     const data = await res.json();
 
     if (data.success && data.documents.length > 0) {
@@ -242,7 +255,7 @@ async function loadDocuments() {
         <div class="doc-item" data-id="${doc.documentId}">
           <div class="doc-info">
             <div class="doc-name" title="${doc.filename}">${doc.filename}</div>
-            <div class="doc-meta">${doc.chunkCount} chunks • ${(doc.totalChars / 1024).toFixed(1)} KB</div>
+            <div class="doc-meta">${doc.chunkCount} chunks • ${(doc.totalChars / 1024).toFixed(1)} KB • [${doc.tenantId || tenantId}]</div>
           </div>
           <button class="delete-btn" onclick="deleteDocument('${doc.documentId}')" title="Delete Document">🗑️</button>
         </div>
@@ -250,7 +263,7 @@ async function loadDocuments() {
         )
         .join('');
     } else {
-      documentList.innerHTML = `<div class="empty-state">No documents indexed in ${selectedVectorStore} yet.</div>`;
+      documentList.innerHTML = `<div class="empty-state">No documents indexed for [${tenantId}] in ${selectedVectorStore} yet.</div>`;
     }
   } catch (err) {
     documentList.innerHTML = `<div class="empty-state">Failed to load documents.</div>`;
@@ -260,9 +273,11 @@ async function loadDocuments() {
 // Delete Document
 window.deleteDocument = async function (documentId) {
   if (!confirm('Are you sure you want to delete this document from the vector store?')) return;
+  const tenantId = getTenantId();
   try {
-    const res = await fetch(`/api/documents/${documentId}?vectorStore=${selectedVectorStore}`, {
+    const res = await fetch(`/api/documents/${documentId}?vectorStore=${selectedVectorStore}&tenantId=${encodeURIComponent(tenantId)}`, {
       method: 'DELETE',
+      headers: { 'x-tenant-id': tenantId },
     });
     const data = await res.json();
     if (data.success) {
@@ -279,6 +294,8 @@ async function handleChatSubmit(e) {
   const question = queryInput.value.trim();
   if (!question || isStreaming) return;
 
+  const tenantId = getTenantId();
+
   // Add user message
   appendMessage('user', question);
   queryInput.value = '';
@@ -288,20 +305,41 @@ async function handleChatSubmit(e) {
   // Create assistant message container
   const assistantMsgEl = appendMessage('assistant', '');
   const contentEl = assistantMsgEl.querySelector('.message-content');
+  
+  // 1. Text container for the LLM answer
   const textContainer = document.createElement('div');
+  textContainer.className = 'answer-text';
   contentEl.appendChild(textContainer);
 
-  let citationsContainer = null;
+  // 2. Animated thinking indicator
+  const thinkingIndicator = document.createElement('div');
+  thinkingIndicator.className = 'thinking-indicator';
+  thinkingIndicator.innerHTML = `
+    <div class="thinking-dots">
+      <span class="thinking-dot"></span>
+      <span class="thinking-dot"></span>
+      <span class="thinking-dot"></span>
+    </div>
+    <span class="thinking-text">Reviewing knowledge base & generating answer...</span>
+  `;
+  contentEl.appendChild(thinkingIndicator);
+
+  let citationsRendered = false;
+  let accumulatedText = '';
 
   try {
     const response = await fetch('/api/query/chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-tenant-id': tenantId,
+      },
       body: JSON.stringify({
         question,
         llmProvider: selectedLLM,
         vectorStore: selectedVectorStore,
         topK: 4,
+        tenantId,
       }),
     });
 
@@ -312,7 +350,6 @@ async function handleChatSubmit(e) {
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
-    let accumulatedText = '';
     let buffer = '';
 
     while (true) {
@@ -333,18 +370,47 @@ async function handleChatSubmit(e) {
           const eventData = JSON.parse(dataMatch[1].trim());
 
           if (eventType === 'citations') {
-            renderCitations(contentEl, eventData.citations);
+            if (!citationsRendered && eventData.citations && eventData.citations.length > 0) {
+              renderCitations(contentEl, eventData.citations);
+              citationsRendered = true;
+            }
+          } else if (eventType === 'cache_hit') {
+            const cacheBadge = document.createElement('div');
+            cacheBadge.className = 'cache-badge';
+            cacheBadge.innerHTML = `⚡ Redis Cache Hit (${eventData.latencyMs || '<5'}ms)`;
+            contentEl.insertBefore(cacheBadge, textContainer);
           } else if (eventType === 'delta') {
+            if (thinkingIndicator.parentNode) {
+              thinkingIndicator.remove();
+            }
             accumulatedText += eventData.token;
             textContainer.innerHTML = formatMarkdown(accumulatedText);
             chatHistory.scrollTop = chatHistory.scrollHeight;
+          } else if (eventType === 'done') {
+            if (thinkingIndicator.parentNode) {
+              thinkingIndicator.remove();
+            }
           } else if (eventType === 'error') {
+            if (thinkingIndicator.parentNode) {
+              thinkingIndicator.remove();
+            }
             textContainer.innerHTML += `<p style="color: #ef4444;">[Error: ${eventData.message}]</p>`;
           }
         }
       }
     }
+
+    if (thinkingIndicator.parentNode) {
+      thinkingIndicator.remove();
+    }
+
+    if (!accumulatedText.trim()) {
+      textContainer.innerHTML = `<div class="warning-callout">⚠️ No generated text received from <strong>${selectedLLM.toUpperCase()}</strong>. If using Ollama, verify that Ollama is running and has 'llama3.2' installed, or try selecting Google Gemini above.</div>`;
+    }
   } catch (err) {
+    if (thinkingIndicator.parentNode) {
+      thinkingIndicator.remove();
+    }
     textContainer.innerHTML = `<p style="color: #ef4444;">Error: ${err.message}</p>`;
   } finally {
     isStreaming = false;
@@ -365,16 +431,16 @@ function appendMessage(role, text) {
 }
 
 function renderCitations(container, citations) {
-  if (!citations || citations.length === 0) return;
+  if (!citations || citations.length === 0) return null;
 
   const box = document.createElement('div');
   box.className = 'citations-box';
   box.innerHTML = `
-    <div class="citations-header">
+    <div class="citations-header" title="Click to expand/collapse source references">
       <span>📚 Sources Referenced (${citations.length})</span>
-      <span>▼</span>
+      <span class="chevron">▶</span>
     </div>
-    <div class="citations-list">
+    <div class="citations-list hidden">
       ${citations
         .map(
           (c) => `
@@ -394,12 +460,14 @@ function renderCitations(container, citations) {
   // Toggle citations accordion
   const header = box.querySelector('.citations-header');
   const list = box.querySelector('.citations-list');
+  const chevron = box.querySelector('.chevron');
   header.addEventListener('click', () => {
     list.classList.toggle('hidden');
-    header.querySelector('span:last-child').textContent = list.classList.contains('hidden') ? '▶' : '▼';
+    chevron.textContent = list.classList.contains('hidden') ? '▶' : '▼';
   });
 
   container.appendChild(box);
+  return box;
 }
 
 function formatMarkdown(text) {

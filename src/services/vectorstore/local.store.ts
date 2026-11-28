@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { DocumentChunk, SearchResult } from '../../types/index.js';
+import { DocumentChunk, SearchFilter, SearchResult } from '../../types/index.js';
 import { DocumentSummary, VectorStore } from './types.js';
 
 function cosineSimilarity(vecA: number[], vecB: number[]): number {
@@ -59,12 +59,21 @@ export class LocalVectorStore implements VectorStore {
     await this.save();
   }
 
-  async search(queryVector: number[], limit = 4): Promise<SearchResult[]> {
+  async search(queryVector: number[], limit = 4, filter?: SearchFilter): Promise<SearchResult[]> {
     await this.init(0);
     const scored: SearchResult[] = [];
 
     for (const chunk of this.chunks) {
       if (!chunk.vector || chunk.vector.length === 0) continue;
+
+      // Multi-tenant isolation filter
+      if (filter?.tenantId && chunk.tenantId && chunk.tenantId !== filter.tenantId) {
+        continue;
+      }
+      if (filter?.userId && chunk.userId && chunk.userId !== filter.userId) {
+        continue;
+      }
+
       const score = cosineSimilarity(queryVector, chunk.vector);
       scored.push({ chunk, score });
     }
@@ -73,12 +82,21 @@ export class LocalVectorStore implements VectorStore {
     return scored.slice(0, limit);
   }
 
-  async listDocuments(): Promise<DocumentSummary[]> {
+  async listDocuments(filter?: SearchFilter): Promise<DocumentSummary[]> {
     await this.init(0);
-    const map = new Map<string, { filename: string; chunkCount: number; totalChars: number }>();
+    const map = new Map<string, { filename: string; tenantId: string; userId: string; chunkCount: number; totalChars: number }>();
     for (const chunk of this.chunks) {
+      if (filter?.tenantId && chunk.tenantId && chunk.tenantId !== filter.tenantId) {
+        continue;
+      }
+      if (filter?.userId && chunk.userId && chunk.userId !== filter.userId) {
+        continue;
+      }
+
       const existing = map.get(chunk.documentId) || {
         filename: chunk.filename,
+        tenantId: chunk.tenantId || 'default_tenant',
+        userId: chunk.userId || 'default_user',
         chunkCount: 0,
         totalChars: 0,
       };
@@ -90,14 +108,20 @@ export class LocalVectorStore implements VectorStore {
     return Array.from(map.entries()).map(([documentId, val]) => ({
       documentId,
       filename: val.filename,
+      tenantId: val.tenantId,
+      userId: val.userId,
       chunkCount: val.chunkCount,
       totalChars: val.totalChars,
     }));
   }
 
-  async deleteDocument(documentId: string): Promise<void> {
+  async deleteDocument(documentId: string, filter?: SearchFilter): Promise<void> {
     await this.init(0);
-    this.chunks = this.chunks.filter((c) => c.documentId !== documentId);
+    this.chunks = this.chunks.filter((c) => {
+      if (c.documentId !== documentId) return true;
+      if (filter?.tenantId && c.tenantId && c.tenantId !== filter.tenantId) return true;
+      return false;
+    });
     await this.save();
   }
 

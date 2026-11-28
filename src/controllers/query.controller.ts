@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import { checkRedisHealth, createRedisClient } from '../config/redis.js';
 import { addChatJob } from '../queues/chat.queue.js';
 import { getChatStreamChannel } from '../queues/queue.constants.js';
+import { queryCache } from '../services/cache/query.cache.js';
 import { getProviderStatuses } from '../services/providers/index.js';
 import { ragService } from '../services/rag/rag.service.js';
 import { getVectorStoreStatuses } from '../services/vectorstore/index.js';
@@ -14,14 +15,18 @@ export async function searchChunks(req: Request, res: Response) {
       return res.status(400).json({ error: 'A search query string is required' });
     }
 
+    const userContext = req.userContext || { tenantId: 'default_tenant', userId: 'default_user' };
+
     const results = await ragService.retrieveRelevantChunks(query, {
       topK: topK ? Number(topK) : 4,
       llmProvider,
       vectorStore,
+      userContext,
     });
 
     return res.status(200).json({
       success: true,
+      tenantId: userContext.tenantId,
       query,
       resultsCount: results.length,
       results,
@@ -39,6 +44,10 @@ export async function streamChat(req: Request, res: Response) {
     return res.status(400).json({ error: 'A question string is required' });
   }
 
+  const userContext = req.userContext || { tenantId: 'default_tenant', userId: 'default_user' };
+  const targetLLM = llmProvider || 'ollama';
+  const targetStore = vectorStore || 'local';
+
   // Set SSE Headers
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -48,6 +57,30 @@ export async function streamChat(req: Request, res: Response) {
   const sendEvent = (event: string, data: any) => {
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   };
+
+  // 1. Fast Cache Check (<50ms latency)
+  const startTime = Date.now();
+  try {
+    const cached = await queryCache.getCached(userContext.tenantId, targetLLM, targetStore, question);
+    if (cached) {
+      const latencyMs = Date.now() - startTime;
+      sendEvent('init', {
+        cached: true,
+        latencyMs,
+        tenantId: userContext.tenantId,
+        question,
+        timestamp: new Date().toISOString(),
+      });
+      sendEvent('cache_hit', { latencyMs, tenantId: userContext.tenantId });
+      sendEvent('citations', { citations: cached.citations });
+      sendEvent('delta', { token: cached.answer });
+      sendEvent('done', { completed: true, cached: true });
+      res.end();
+      return;
+    }
+  } catch (err) {
+    console.warn('[Cache Check Error]:', err);
+  }
 
   const redisHealth = await checkRedisHealth();
 
@@ -73,8 +106,9 @@ export async function streamChat(req: Request, res: Response) {
     sendEvent('init', {
       sessionId,
       queued: true,
-      llmProvider: llmProvider || 'default',
-      vectorStore: vectorStore || 'default',
+      tenantId: userContext.tenantId,
+      llmProvider: targetLLM,
+      vectorStore: targetStore,
       question,
       timestamp: new Date().toISOString(),
     });
@@ -102,9 +136,11 @@ export async function streamChat(req: Request, res: Response) {
       await addChatJob({
         sessionId,
         question,
-        llmProvider: llmProvider || 'ollama',
-        vectorStore: vectorStore || 'local',
+        llmProvider: targetLLM,
+        vectorStore: targetStore,
         topK: topK ? Number(topK) : 4,
+        tenantId: userContext.tenantId,
+        userId: userContext.userId,
       });
     } catch (err: any) {
       console.error('[SSE Gateway] Error enqueuing chat job:', err);
@@ -116,17 +152,19 @@ export async function streamChat(req: Request, res: Response) {
     // Direct Fallback Path if Redis is offline
     sendEvent('init', {
       queued: false,
-      llmProvider: llmProvider || 'default',
-      vectorStore: vectorStore || 'default',
+      tenantId: userContext.tenantId,
+      llmProvider: targetLLM,
+      vectorStore: targetStore,
       question,
       timestamp: new Date().toISOString(),
     });
 
     try {
       await ragService.streamAnswer(question, {
-        llmProvider,
-        vectorStore,
+        llmProvider: targetLLM,
+        vectorStore: targetStore,
         topK: topK ? Number(topK) : 4,
+        userContext,
         onCitations: (citations) => {
           sendEvent('citations', { citations });
         },
@@ -153,16 +191,18 @@ export async function getSystemStatus(req: Request, res: Response) {
       checkRedisHealth(),
     ]);
 
-    return res.status(200).json({
-      status: 'online',
+    res.status(200).json({
+      timestamp: new Date().toISOString(),
       queueSystem: {
-        redis: redisStatus,
         active: redisStatus.ok,
+        provider: 'BullMQ + Redis 7',
+        message: redisStatus.message,
       },
       providers,
       vectorStores,
     });
   } catch (err: any) {
-    return res.status(500).json({ error: err.message });
+    console.error('Error getting system status:', err);
+    res.status(500).json({ error: 'Failed to retrieve system status' });
   }
 }

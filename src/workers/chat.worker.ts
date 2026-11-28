@@ -11,10 +11,10 @@ export function createChatWorker(): Worker<ChatJobData> {
   const worker = new Worker<ChatJobData>(
     QUEUES.CHAT,
     async (job: Job<ChatJobData>) => {
-      const { sessionId, question, llmProvider, vectorStore, topK } = job.data;
+      const { sessionId, question, llmProvider, vectorStore, topK, tenantId = 'default_tenant', userId = 'default_user' } = job.data;
       const channel = getChatStreamChannel(sessionId);
 
-      console.log(`[Worker:Chat] Processing chat inference for session ${sessionId} (question: "${question.slice(0, 40)}...")`);
+      console.log(`[Worker:Chat] Processing chat inference for session ${sessionId} [tenant: ${tenantId}] (question: "${question.slice(0, 40)}...")`);
 
       const publishEvent = async (event: string, data: any) => {
         try {
@@ -27,6 +27,8 @@ export function createChatWorker(): Worker<ChatJobData> {
       try {
         await publishEvent('init', {
           sessionId,
+          tenantId,
+          userId,
           llmProvider,
           vectorStore,
           question,
@@ -39,6 +41,7 @@ export function createChatWorker(): Worker<ChatJobData> {
           llmProvider,
           vectorStore,
           topK,
+          userContext: { tenantId, userId },
           onCitations: async (citations) => {
             await publishEvent('citations', { citations });
           },

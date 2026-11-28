@@ -8,6 +8,8 @@ export interface ChatJobData {
   llmProvider: string;
   vectorStore: string;
   topK: number;
+  tenantId?: string;
+  userId?: string;
   submittedAt: string;
 }
 
