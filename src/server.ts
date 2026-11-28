@@ -3,7 +3,7 @@ import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { env, checkRedisHealth } from './config/index.js';
-import { createBullBoardDashboard } from './dashboard/bull-board.js';
+import { createBullBoardDashboard } from './dashboard/index.js';
 import { apiRouter } from './routes/index.js';
 import { startWorkers } from './workers/index.js';
 

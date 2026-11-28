@@ -1,6 +1,6 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { env } from '../../config/env.js';
-import { EmbeddingProvider, LLMProvider } from './types.js';
+import { env } from '../../config/index.js';
+import { EmbeddingProvider, LLMProvider } from './types.provider.js';
 
 export class GeminiEmbeddingProvider implements EmbeddingProvider {
   name = 'gemini';

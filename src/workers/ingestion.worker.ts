@@ -1,16 +1,14 @@
 import { Job, Worker } from 'bullmq';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
-import { env } from '../config/env.js';
-import { redisOptions } from '../config/redis.js';
+import { env, redisOptions } from '../config/index.js';
 import { IngestionJobData } from '../queues/ingestion.queue.js';
-import { QUEUES } from '../queues/queue.constants.js';
-import { chunkText } from '../services/ingestion/chunker.js';
-import { extractTextFromFile } from '../services/ingestion/extractor.js';
+import { QUEUES } from '../queues/index.js';
+import { chunkText, extractTextFromFile } from '../services/ingestion/index.js';
 import { getEmbeddingProvider } from '../services/providers/index.js';
 import { getVectorStore } from '../services/vectorstore/index.js';
-import { bm25Service } from '../services/search/bm25.service.js';
-import { queryCache } from '../services/cache/query.cache.js';
+import { bm25Service } from '../services/search/index.js';
+import { queryCache } from '../services/cache/index.js';
 import { DocumentChunk, IngestionResult } from '../types/index.js';
 
 export function createIngestionWorker(): Worker<IngestionJobData, IngestionResult> {

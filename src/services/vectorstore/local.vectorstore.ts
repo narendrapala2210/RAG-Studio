@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { DocumentChunk, SearchFilter, SearchResult } from '../../types/index.js';
-import { DocumentSummary, VectorStore } from './types.js';
+import { DocumentSummary, VectorStore } from './types.vectorstore.js';
 
 function cosineSimilarity(vecA: number[], vecB: number[]): number {
   if (vecA.length !== vecB.length) return 0;

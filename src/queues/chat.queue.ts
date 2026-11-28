@@ -1,6 +1,6 @@
 import { Queue } from 'bullmq';
-import { redisOptions } from '../config/redis.js';
-import { JOBS, QUEUES } from './queue.constants.js';
+import { redisOptions } from '../config/index.js';
+import { JOBS, QUEUES } from './constants.queue.js';
 
 export interface ChatJobData {
   sessionId: string;

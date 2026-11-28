@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { env } from '../../config/env.js';
+import { env } from '../../config/index.js';
 
 export interface JWTPayload {
   userId: string;

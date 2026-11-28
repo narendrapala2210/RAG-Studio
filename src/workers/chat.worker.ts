@@ -1,9 +1,8 @@
 import { Job, Worker } from 'bullmq';
-import { env } from '../config/env.js';
-import { createRedisClient, redisOptions } from '../config/redis.js';
+import { env, createRedisClient, redisOptions } from '../config/index.js';
 import { ChatJobData } from '../queues/chat.queue.js';
-import { getChatStreamChannel, QUEUES } from '../queues/queue.constants.js';
-import { ragService } from '../services/rag/rag.service.js';
+import { getChatStreamChannel, QUEUES } from '../queues/index.js';
+import { ragService } from '../services/rag/index.js';
 
 export function createChatWorker(): Worker<ChatJobData> {
   const publisher = createRedisClient();

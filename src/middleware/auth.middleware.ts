@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
-import { env } from '../config/env.js';
-import { cryptoService, JWTPayload } from '../services/auth/crypto.service.js';
+import { env } from '../config/index.js';
+import { cryptoService, JWTPayload } from '../services/auth/index.js';
 import { UserContext } from '../types/index.js';
 
 declare global {

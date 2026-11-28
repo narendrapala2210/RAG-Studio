@@ -1,2 +1,2 @@
-export * from './bm25.service.js';
-export * from './rrf.ranker.js';
+export * from './bm25.search.js';
+export * from './rrf.search.js';

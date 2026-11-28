@@ -1,8 +1,8 @@
-import { env } from '../../config/env.js';
+import { env } from '../../config/index.js';
 import { LLMProviderType } from '../../types/index.js';
 import { GeminiEmbeddingProvider, GeminiLLMProvider } from './gemini.provider.js';
 import { OllamaEmbeddingProvider, OllamaLLMProvider } from './ollama.provider.js';
-import type { EmbeddingProvider, LLMProvider } from './types.js';
+import type { EmbeddingProvider, LLMProvider } from './types.provider.js';
 
 const geminiEmbedding = new GeminiEmbeddingProvider();
 const geminiLLM = new GeminiLLMProvider();

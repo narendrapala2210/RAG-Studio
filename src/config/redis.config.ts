@@ -1,7 +1,7 @@
 import type { ConnectionOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import net from 'node:net';
-import { env } from './env.js';
+import { env } from './env.config.js';
 
 export const redisOptions: ConnectionOptions = {
   host: env.REDIS_HOST,
