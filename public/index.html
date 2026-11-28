@@ -37,9 +37,14 @@
             <option value="qdrant">Qdrant (Docker Compose)</option>
           </select>
         </div>
-        <div class="control-group">
-          <label for="userInput">User ID</label>
-          <input type="text" id="userInput" value="user_1" style="background:#1a2234; border:1px solid #2d3748; border-radius:6px; color:#f3f4f6; padding:6px 10px; font-size:12px; width:90px;" title="User account ID for personal workspace & document isolation" />
+        <!-- User Authentication & Profile -->
+        <div id="authSection" class="auth-section">
+          <button id="openAuthModalBtn" class="auth-pill-btn">🔐 Sign In / Register</button>
+          <div id="userProfilePill" class="user-profile-pill hidden">
+            <span class="user-avatar" id="headerUserAvatar">👤</span>
+            <span class="user-name" id="headerUserName">Guest</span>
+            <button id="logoutBtn" class="logout-btn" title="Sign Out">Sign Out</button>
+          </div>
         </div>
         <button id="refreshStatusBtn" class="icon-btn" title="Check Provider Connections">🔄</button>
         <a href="/admin/queues" target="_blank" class="queue-dash-link" title="Open BullMQ Queue Monitoring Dashboard">
@@ -151,6 +156,45 @@
         </form>
       </section>
     </main>
+  </div>
+
+  <!-- Auth Modal -->
+  <div id="authModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalTitle">Sign In to RAG Studio</h3>
+        <button id="closeAuthModalBtn" class="close-btn" type="button">&times;</button>
+      </div>
+      <div class="modal-tabs">
+        <button id="tabSignIn" class="tab-btn active" type="button">Sign In</button>
+        <button id="tabRegister" class="tab-btn" type="button">Create Account</button>
+      </div>
+      <form id="authForm" class="auth-form">
+        <div id="authErrorAlert" class="auth-alert hidden"></div>
+        
+        <div class="form-group hidden" id="groupDisplayName">
+          <label for="inputDisplayName">Full Name</label>
+          <input type="text" id="inputDisplayName" placeholder="e.g. Narendra" />
+        </div>
+
+        <div class="form-group hidden" id="groupEmail">
+          <label for="inputEmail">Email Address</label>
+          <input type="email" id="inputEmail" placeholder="user@example.com" />
+        </div>
+
+        <div class="form-group">
+          <label for="inputUsername" id="labelUsername">Username</label>
+          <input type="text" id="inputUsername" required placeholder="Enter username" autocomplete="username" />
+        </div>
+
+        <div class="form-group">
+          <label for="inputPassword">Password</label>
+          <input type="password" id="inputPassword" required placeholder="Enter password (min 6 chars)" autocomplete="current-password" />
+        </div>
+
+        <button type="submit" id="submitAuthBtn" class="submit-auth-btn">Sign In</button>
+      </form>
+    </div>
   </div>
 
   <script src="app.js"></script>

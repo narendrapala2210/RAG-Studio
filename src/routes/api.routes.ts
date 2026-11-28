@@ -15,10 +15,14 @@ import {
 } from '../controllers/query.controller.js';
 import { authContextMiddleware } from '../middleware/auth.middleware.js';
 import { createRateLimiter } from '../middleware/rate-limiter.middleware.js';
+import authRouter from './auth.routes.js';
 
 const router = express.Router();
 
-// Apply User Auth Context to all API routes
+// Mount Auth Sub-router (public /register, /login, /logout)
+router.use('/auth', authRouter);
+
+// Apply User Auth Context to all RAG API routes below
 router.use(authContextMiddleware);
 
 // Ensure uploads folder exists

@@ -2,6 +2,8 @@
 let selectedLLM = 'ollama';
 let selectedVectorStore = 'local';
 let isStreaming = false;
+let authToken = localStorage.getItem('rag_auth_token') || null;
+let currentUser = null;
 
 // DOM Elements
 const llmSelect = document.getElementById('llmSelect');
@@ -25,12 +27,223 @@ const chatForm = document.getElementById('chatForm');
 const queryInput = document.getElementById('queryInput');
 const sendBtn = document.getElementById('sendBtn');
 
+// Auth DOM Elements
+const openAuthModalBtn = document.getElementById('openAuthModalBtn');
+const userProfilePill = document.getElementById('userProfilePill');
+const headerUserName = document.getElementById('headerUserName');
+const logoutBtn = document.getElementById('logoutBtn');
+
+const authModal = document.getElementById('authModal');
+const closeAuthModalBtn = document.getElementById('closeAuthModalBtn');
+const tabSignIn = document.getElementById('tabSignIn');
+const tabRegister = document.getElementById('tabRegister');
+const modalTitle = document.getElementById('modalTitle');
+const authForm = document.getElementById('authForm');
+const authErrorAlert = document.getElementById('authErrorAlert');
+const groupDisplayName = document.getElementById('groupDisplayName');
+const groupEmail = document.getElementById('groupEmail');
+const inputDisplayName = document.getElementById('inputDisplayName');
+const inputEmail = document.getElementById('inputEmail');
+const inputUsername = document.getElementById('inputUsername');
+const inputPassword = document.getElementById('inputPassword');
+const submitAuthBtn = document.getElementById('submitAuthBtn');
+
+let authMode = 'login'; // 'login' | 'register'
+
 // Init
-window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('DOMContentLoaded', async () => {
   setupEventListeners();
+  setupAuthEventListeners();
+  await initAuth();
   checkHealth();
   loadDocuments();
 });
+
+function getUserId() {
+  if (currentUser && currentUser.id) return currentUser.id;
+  return 'default_user';
+}
+
+function getAuthHeaders(extra = {}) {
+  const headers = { ...extra };
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+  const uid = getUserId();
+  if (uid) {
+    headers['x-user-id'] = uid;
+  }
+  return headers;
+}
+
+// Check & Restore Authentication Session
+async function initAuth() {
+  if (!authToken) {
+    updateAuthUI(null);
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/auth/me', {
+      headers: { Authorization: `Bearer ${authToken}` },
+    });
+    const data = await res.json();
+    if (data.success && data.user) {
+      currentUser = data.user;
+      updateAuthUI(currentUser);
+    } else {
+      // Token invalid or expired
+      localStorage.removeItem('rag_auth_token');
+      authToken = null;
+      currentUser = null;
+      updateAuthUI(null);
+    }
+  } catch (err) {
+    console.warn('[Auth] Session check error:', err);
+    updateAuthUI(null);
+  }
+}
+
+function updateAuthUI(user) {
+  if (user) {
+    if (openAuthModalBtn) openAuthModalBtn.classList.add('hidden');
+    if (userProfilePill) userProfilePill.classList.remove('hidden');
+    if (headerUserName) headerUserName.textContent = user.displayName || user.username;
+  } else {
+    if (openAuthModalBtn) openAuthModalBtn.classList.remove('hidden');
+    if (userProfilePill) userProfilePill.classList.add('hidden');
+    if (headerUserName) headerUserName.textContent = 'Guest';
+  }
+}
+
+function setupAuthEventListeners() {
+  if (openAuthModalBtn) {
+    openAuthModalBtn.addEventListener('click', () => {
+      setAuthMode('login');
+      authModal.classList.remove('hidden');
+    });
+  }
+
+  if (closeAuthModalBtn) {
+    closeAuthModalBtn.addEventListener('click', () => {
+      authModal.classList.add('hidden');
+      authErrorAlert.classList.add('hidden');
+    });
+  }
+
+  if (authModal) {
+    authModal.addEventListener('click', (e) => {
+      if (e.target === authModal) {
+        authModal.classList.add('hidden');
+        authErrorAlert.classList.add('hidden');
+      }
+    });
+  }
+
+  if (tabSignIn) {
+    tabSignIn.addEventListener('click', () => setAuthMode('login'));
+  }
+
+  if (tabRegister) {
+    tabRegister.addEventListener('click', () => setAuthMode('register'));
+  }
+
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', async () => {
+      try {
+        await fetch('/api/auth/logout', { method: 'POST' });
+      } catch {}
+      localStorage.removeItem('rag_auth_token');
+      authToken = null;
+      currentUser = null;
+      updateAuthUI(null);
+      loadDocuments();
+    });
+  }
+
+  if (authForm) {
+    authForm.addEventListener('submit', handleAuthSubmit);
+  }
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  authErrorAlert.classList.add('hidden');
+  authErrorAlert.textContent = '';
+
+  if (mode === 'login') {
+    tabSignIn.classList.add('active');
+    tabRegister.classList.remove('active');
+    modalTitle.textContent = 'Sign In to RAG Studio';
+    submitAuthBtn.textContent = 'Sign In';
+    groupDisplayName.classList.add('hidden');
+    groupEmail.classList.add('hidden');
+    inputEmail.removeAttribute('required');
+  } else {
+    tabSignIn.classList.remove('active');
+    tabRegister.classList.add('active');
+    modalTitle.textContent = 'Create an Account';
+    submitAuthBtn.textContent = 'Create Account';
+    groupDisplayName.classList.remove('hidden');
+    groupEmail.classList.remove('hidden');
+    inputEmail.setAttribute('required', 'true');
+  }
+}
+
+async function handleAuthSubmit(e) {
+  e.preventDefault();
+  authErrorAlert.classList.add('hidden');
+  submitAuthBtn.disabled = true;
+
+  try {
+    const username = inputUsername.value.trim();
+    const password = inputPassword.value;
+
+    let url = '/api/auth/login';
+    let payload = {};
+
+    if (authMode === 'login') {
+      payload = { identifier: username, password };
+    } else {
+      url = '/api/auth/register';
+      payload = {
+        username,
+        email: inputEmail.value.trim(),
+        displayName: inputDisplayName.value.trim() || username,
+        password,
+      };
+    }
+
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Authentication failed');
+    }
+
+    // Save token and user
+    authToken = data.token;
+    currentUser = data.user;
+    localStorage.setItem('rag_auth_token', authToken);
+
+    updateAuthUI(currentUser);
+    authModal.classList.add('hidden');
+    inputPassword.value = '';
+
+    // Reload documents for this authenticated user
+    loadDocuments();
+  } catch (err) {
+    authErrorAlert.textContent = err.message;
+    authErrorAlert.classList.remove('hidden');
+  } finally {
+    submitAuthBtn.disabled = false;
+  }
+}
 
 function setupEventListeners() {
   // Provider Selectors
@@ -53,13 +266,6 @@ function setupEventListeners() {
   refreshDocsBtn.addEventListener('click', () => {
     loadDocuments();
   });
-
-  const userInput = document.getElementById('userInput');
-  if (userInput) {
-    userInput.addEventListener('change', () => {
-      loadDocuments();
-    });
-  }
 
   // Dropzone
   dropzone.addEventListener('click', () => fileInput.click());
@@ -144,11 +350,6 @@ async function checkHealth() {
 }
 
 // File Upload
-function getUserId() {
-  const el = document.getElementById('userInput');
-  return el ? el.value.trim() || 'default_user' : 'default_user';
-}
-
 function handleFileSelect(e) {
   if (e.target.files && e.target.files[0]) {
     uploadFile(e.target.files[0]);
@@ -157,6 +358,8 @@ function handleFileSelect(e) {
 
 async function uploadFile(file) {
   const userId = getUserId();
+  const userNameDisplay = currentUser ? (currentUser.displayName || currentUser.username) : userId;
+
   const formData = new FormData();
   formData.append('file', file);
   formData.append('llmProvider', selectedLLM);
@@ -165,14 +368,12 @@ async function uploadFile(file) {
 
   uploadFeedback.classList.remove('hidden');
   if (uploadProgressBar) uploadProgressBar.style.width = '5%';
-  uploadFeedbackText.textContent = `Uploading "${file.name}" for [${userId}]...`;
+  uploadFeedbackText.textContent = `Uploading "${file.name}" for [${userNameDisplay}]...`;
 
   try {
     const res = await fetch('/api/documents/upload', {
       method: 'POST',
-      headers: {
-        'x-user-id': userId,
-      },
+      headers: getAuthHeaders(),
       body: formData,
     });
     const result = await res.json();
@@ -208,7 +409,9 @@ async function uploadFile(file) {
 function pollJobProgress(jobId, filename) {
   const pollInterval = setInterval(async () => {
     try {
-      const res = await fetch(`/api/jobs/${jobId}`);
+      const res = await fetch(`/api/jobs/${jobId}`, {
+        headers: getAuthHeaders(),
+      });
       const data = await res.json();
 
       if (!data.success) {
@@ -249,9 +452,11 @@ function pollJobProgress(jobId, filename) {
 // Load Document List
 async function loadDocuments() {
   const userId = getUserId();
+  const userNameDisplay = currentUser ? (currentUser.displayName || currentUser.username) : userId;
+
   try {
     const res = await fetch(`/api/documents?vectorStore=${selectedVectorStore}&userId=${encodeURIComponent(userId)}`, {
-      headers: { 'x-user-id': userId },
+      headers: getAuthHeaders(),
     });
     const data = await res.json();
 
@@ -262,7 +467,7 @@ async function loadDocuments() {
         <div class="doc-item" data-id="${doc.documentId}">
           <div class="doc-info">
             <div class="doc-name" title="${doc.filename}">${doc.filename}</div>
-            <div class="doc-meta">${doc.chunkCount} chunks • ${(doc.totalChars / 1024).toFixed(1)} KB • [${doc.userId || userId}]</div>
+            <div class="doc-meta">${doc.chunkCount} chunks • ${(doc.totalChars / 1024).toFixed(1)} KB</div>
           </div>
           <button class="delete-btn" onclick="deleteDocument('${doc.documentId}')" title="Delete Document">🗑️</button>
         </div>
@@ -270,7 +475,7 @@ async function loadDocuments() {
         )
         .join('');
     } else {
-      documentList.innerHTML = `<div class="empty-state">No documents indexed for [${userId}] in ${selectedVectorStore} yet.</div>`;
+      documentList.innerHTML = `<div class="empty-state">No documents indexed for <strong>${userNameDisplay}</strong> in ${selectedVectorStore} yet.</div>`;
     }
   } catch (err) {
     documentList.innerHTML = `<div class="empty-state">Failed to load documents.</div>`;
@@ -279,12 +484,12 @@ async function loadDocuments() {
 
 // Delete Document
 window.deleteDocument = async function (documentId) {
-  if (!confirm('Are you sure you want to delete this document from the vector store?')) return;
+  if (!confirm('Are you sure you want to delete this document from your vector store?')) return;
   const userId = getUserId();
   try {
     const res = await fetch(`/api/documents/${documentId}?vectorStore=${selectedVectorStore}&userId=${encodeURIComponent(userId)}`, {
       method: 'DELETE',
-      headers: { 'x-user-id': userId },
+      headers: getAuthHeaders(),
     });
     const data = await res.json();
     if (data.success) {
@@ -337,10 +542,9 @@ async function handleChatSubmit(e) {
   try {
     const response = await fetch('/api/query/chat', {
       method: 'POST',
-      headers: {
+      headers: getAuthHeaders({
         'Content-Type': 'application/json',
-        'x-user-id': userId,
-      },
+      }),
       body: JSON.stringify({
         question,
         llmProvider: selectedLLM,

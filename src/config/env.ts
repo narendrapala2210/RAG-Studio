@@ -36,6 +36,11 @@ const envSchema = z.object({
   // Ingestion settings
   CHUNK_SIZE: z.coerce.number().default(800),
   CHUNK_OVERLAP: z.coerce.number().default(150),
+
+  // Authentication Configuration
+  JWT_SECRET: z.string().default('rag-studio-secret-jwt-key-2026-prod-secure'),
+  JWT_EXPIRES_IN_SECONDS: z.coerce.number().default(604800), // 7 days
+  REQUIRE_AUTH: z.preprocess((val) => val === 'true' || val === true, z.boolean()).default(false),
 });
 
 const parsed = envSchema.safeParse(process.env);
