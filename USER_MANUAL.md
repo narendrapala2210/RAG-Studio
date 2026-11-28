@@ -14,12 +14,19 @@
 2. [Prerequisites & System Setup](#2-prerequisites--system-setup)
 3. [Configuration & Environment Variables](#3-configuration--environment-variables)
 4. [User Authentication & Multi-Tenant Data Isolation](#4-user-authentication--multi-tenant-data-isolation)
-5. [Document Ingestion Engine](#5-document-ingestion-engine)
-6. [Hybrid Retrieval & Real-Time Streaming Chat](#6-hybrid-retrieval--real-time-streaming-chat)
-7. [Multi-Provider & Vector Database Management](#7-multi-provider--vector-database-management)
-8. [Monitoring, Bull-Board & Operations](#8-monitoring-bull-board--operations)
-9. [Testing Pyramid & Quality Assurance](#9-testing-pyramid--quality-assurance)
-10. [Troubleshooting & Frequently Asked Questions](#10-troubleshooting--frequently-asked-questions)
+5. [Visual User Interface Guide & Application Walkthrough](#5-visual-user-interface-guide--application-walkthrough)
+   - [5.1 Screen 1: Main Studio Dashboard Overview](#51-screen-1-main-studio-dashboard-overview)
+   - [5.2 Screen 2: User Authentication & Profile Modal](#52-screen-2-user-authentication--profile-modal)
+   - [5.3 Screen 3: Document Ingestion & Knowledge Base Management](#53-screen-3-document-ingestion--knowledge-base-management)
+   - [5.4 Screen 4: Real-Time Streaming Chat & Citations Drawer](#54-screen-4-real-time-streaming-chat--citations-drawer)
+   - [5.5 Screen 5: Bull-Board Queue Monitoring Dashboard (`/admin/queues`)](#55-screen-5-bull-board-queue-monitoring-dashboard-adminqueues)
+   - [5.6 Screen 6: Enterprise System Health & Diagnostics](#56-screen-6-enterprise-system-health--diagnostics)
+6. [Document Ingestion Engine Architecture](#6-document-ingestion-engine-architecture)
+7. [Hybrid Retrieval & Real-Time Streaming Chat](#7-hybrid-retrieval--real-time-streaming-chat)
+8. [Multi-Provider & Vector Database Management](#8-multi-provider--vector-database-management)
+9. [Monitoring, Bull-Board & Operations](#9-monitoring-bull-board--operations)
+10. [Testing Pyramid & Quality Assurance](#10-testing-pyramid--quality-assurance)
+11. [Troubleshooting & Frequently Asked Questions](#11-troubleshooting--frequently-asked-questions)
 
 ---
 
@@ -129,8 +136,7 @@ All configuration is loaded from `.env` and strictly validated at application st
 The platform enforces strict multi-tenant boundary isolation. Every document, vector chunk, BM25 keyword index, and cached query is scoped directly to a verified `userId`.
 
 ### 4.1 Authentication Workflow
-1. **User Registration**:
-   Send a `POST` request to `/api/auth/register` with:
+1. **User Registration (`POST /api/auth/register`)**:
    ```json
    {
      "username": "narendra_admin",
@@ -139,50 +145,141 @@ The platform enforces strict multi-tenant boundary isolation. Every document, ve
      "displayName": "Narendra"
    }
    ```
-   - Passwords are encrypted using **Node.js crypto scrypt** with a cryptographically secure 16-byte salt.
-   - The user record is created in MongoDB (`UserModel`) and assigned an immutable `userId` (e.g. `usr_a1b2c3d4`).
-   - A signed JWT token is issued in response.
-
-2. **User Login**:
-   Send a `POST` request to `/api/auth/login`:
-   ```json
-   {
-     "username": "narendra_admin",
-     "password": "StrongPassword123!"
-   }
-   ```
-   - On successful verification, a JWT Bearer token is returned:
-     ```json
-     {
-       "success": true,
-       "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-       "user": {
-         "id": "usr_a1b2c3d4",
-         "username": "narendra_admin",
-         "email": "narendra@example.com",
-         "role": "user"
-       }
-     }
-     ```
-
-3. **Authenticating Subsequent Requests**:
-   Attach the header:
-   ```http
-   Authorization: Bearer <your_jwt_token>
-   ```
-   The `authMiddleware` extracts the token, verifies the signature, and injects `req.userContext = { userId: "usr_a1b2c3d4", ... }` into all downstream controllers.
+2. **User Login (`POST /api/auth/login`)**:
+   - Generates signed JWT token with scrypt verification.
+3. **Token Usage**:
+   - Client sends `Authorization: Bearer <token>` on all requests.
 
 ---
 
-## 5. Document Ingestion Engine
+## 5. Visual User Interface Guide & Application Walkthrough
 
-### 5.1 Supported File Formats
+The platform features an intuitive, single-page web studio (`public/index.html`) paired with the **Bull-Board** queue management dashboard (`/admin/queues`).
+
+---
+
+### 5.1 Screen 1: Main Studio Dashboard Overview
+
+![Main Studio Dashboard](docs/images/01_main_studio_dashboard.png)
+
+#### Interface Elements & Controls:
+1. **Header Navigation Bar**:
+   - **Logo & Title**: Indicates connection status and application title.
+   - **LLM & Embeddings Selector**: Dropdown to toggle between **Ollama Local (llama3.2)** and **Google Gemini (gemini-1.5-flash)** on the fly.
+   - **Vector Database Selector**: Toggle between **Qdrant (Port 6333)** and **Local Persistent Store**.
+   - **Queues Button**: Direct link to open the Bull-Board queue monitoring interface in a new tab.
+   - **User Profile Pill**: Displays active user (`👤 Narendra`) with one-click sign out.
+   - **Refresh Status Button (🔄)**: Probes connectivity to Ollama, Gemini, Qdrant, and Redis.
+2. **Status Banner**:
+   - Four real-time indicators: **Queue Health**, **LLM Ready**, **Vector DB Connected**, and **MongoDB Active**.
+3. **Two-Column Work Area**:
+   - **Left Column**: Document upload dropzone and the Knowledge Base library.
+   - **Right Column**: Conversational chat interface with quick query suggestions and streaming responses.
+
+---
+
+### 5.2 Screen 2: User Authentication & Profile Modal
+
+![User Authentication Modal](docs/images/02_auth_modal.png)
+
+#### How to Authenticate:
+1. Click the **🔐 Sign In / Register** button in the top navigation header.
+2. **Switching Tabs**: Toggle between **Sign In** (existing users) and **Create Account** (new registrations).
+3. **Registration Fields**:
+   - **Full Name**: Enter display name (e.g., `Narendra`).
+   - **Email Address**: Corporate email for notifications.
+   - **Username**: Unique identifier used across all data partitions.
+   - **Password**: Minimum 8 characters. Passwords are automatically hashed using **scrypt (64-byte derived key)**.
+4. **Multi-Tenant Protection**: Once logged in, all documents you upload and search queries you execute are isolated to your unique `userId`. Other users cannot see your data.
+
+---
+
+### 5.3 Screen 3: Document Ingestion & Knowledge Base Management
+
+![Document Ingestion Engine](docs/images/03_document_ingestion_and_library.png)
+
+#### How to Ingest Documents:
+1. **Drag & Drop**: Drag files (`.pdf`, `.md`, `.txt`, `.json`, `.csv`) directly into the dotted upload box, or click to open the file browser.
+2. **Background Queue Feedback**:
+   - The UI immediately displays an active progress bar with the assigned **BullMQ Job ID** (e.g. `#job_7b9a4c12`).
+   - The stage indicators update in real time: `Extracting Text` $\to$ `Recursive Chunking` $\to$ `Batch Embeddings` $\to$ `Upserting to Qdrant` $\to$ `Invalidate Cache`.
+3. **Knowledge Base Table**:
+   - Lists all indexed documents owned by your account.
+   - Displays **Document ID**, **Filename**, **Chunk Count**, **Character Count**, and **Vector Store**.
+   - **Delete Action (🗑)**: Instantly deletes the document record from MongoDB, deletes vectors from Qdrant, and removes entries from the BM25 lexical index.
+
+---
+
+### 5.4 Screen 4: Real-Time Streaming Chat & Citations Drawer
+
+![Streaming Chat & Citations](docs/images/04_streaming_chat_and_citations.png)
+
+#### How to Query & Verify Citations:
+1. **Submitting a Query**:
+   - Type your question in the bottom textarea (e.g., *"What are the core technical specifications and scaling limits of our RAG cluster?"*).
+   - Alternatively, click any of the suggestion chips (`💡 Summarize`, `🔍 Vacation Policy`, `📐 Tech Stack`).
+2. **Streaming Response**:
+   - The response streams token-by-token via Server-Sent Events (SSE) with realistic typewriter pacing.
+   - Latency metrics and generation speed (`tok/s`) are reported in the status bar.
+3. **Inspecting Citations**:
+   - Under each answer, expand the **▼ Sources Referenced** accordion.
+   - Each citation displays the source **Filename**, **Chunk Number**, **Confidence Match Percentage** (e.g., `98% Match`), and the verbatim text snippet used to answer the question.
+
+---
+
+### 5.5 Screen 5: Bull-Board Queue Monitoring Dashboard (`/admin/queues`)
+
+![Bull-Board Queue Dashboard](docs/images/05_bullboard_queues_dashboard.png)
+
+#### Monitoring Asynchronous Operations:
+- Navigate to **`http://localhost:3000/admin/queues`** or click **📊 Queues** in the Studio header.
+- **Queue Selectors**: Switch between `ingestion_queue` (file parsing/chunking) and `chat_queue` (asynchronous LLM inferences).
+- **Metric Cards**:
+  - **Active**: Jobs currently being processed by background workers.
+  - **Waiting**: Jobs awaiting an available worker thread.
+  - **Completed**: Successfully finished jobs with duration metrics.
+  - **Failed**: Jobs that encountered parsing or connection errors.
+- **Job Controls**:
+  - **Retry Failed**: Re-enqueue failed jobs without re-uploading documents.
+  - **Clean Queue**: Purge completed job history to keep Redis memory footprint minimal.
+  - **Inspect Payload**: Click any job row to view raw JSON inputs and execution results.
+
+---
+
+### 5.6 Screen 6: Enterprise System Health & Diagnostics
+
+![System Health & Diagnostics](docs/images/06_system_health_diagnostics.png)
+
+#### Health Probes & Status Verification:
+- **Liveness Probe (`GET /health`)**:
+  - Used by Kubernetes / Docker container orchestrators.
+  - Checks if the Express process is responsive and returns service connectivity states:
+    ```json
+    {
+      "status": "ok",
+      "uptime": 248.5,
+      "environment": "development",
+      "services": {
+        "mongodb": "connected",
+        "redis": "connected",
+        "defaultVectorStore": "qdrant"
+      }
+    }
+    ```
+- **Readiness Diagnostics (`GET /api/status`)**:
+  - Probes live connections to Ollama daemon, Google Gemini API, and Qdrant vector database.
+
+---
+
+## 6. Document Ingestion Engine Architecture
+
+### 6.1 Supported File Formats
 - **Portable Document Format (`.pdf`)**: Parsed via `pdf-parse`.
 - **Markdown (`.md`)**: Full markdown document parsing.
 - **Plain Text (`.txt`)**: Text and logs.
 - **Structured Data (`.json`, `.csv`)**: Structured records and tables.
 
-### 5.2 Ingestion Pipeline Stages
+### 6.2 Ingestion Pipeline Stages
 1. **Upload & Staging**: Document is received via `multer` into a temporary staging folder (`./uploads/`).
 2. **Metadata Registration**: A record is created in MongoDB with status `pending`.
 3. **Queue Offloading**: When Redis is active, an ingestion task is pushed to BullMQ (`QUEUES.INGESTION`). The client immediately receives HTTP 202 with a `jobId`.
@@ -197,9 +294,9 @@ The platform enforces strict multi-tenant boundary isolation. Every document, ve
 
 ---
 
-## 6. Hybrid Retrieval & Real-Time Streaming Chat
+## 7. Hybrid Retrieval & Real-Time Streaming Chat
 
-### 6.1 Hybrid Search (Dense + Sparse with RRF)
+### 7.1 Hybrid Search (Dense + Sparse with RRF)
 Pure vector search can struggle with exact acronyms, IDs, or model numbers; pure keyword search struggles with conceptual semantics. The platform uses **Hybrid Search**:
 1. **Dense Semantic Search**: Calculates cosine similarity against Qdrant vector space.
 2. **Sparse Lexical Search**: Calculates BM25 frequency-inverse document frequency over user chunks.
@@ -207,7 +304,7 @@ Pure vector search can struggle with exact acronyms, IDs, or model numbers; pure
    $$RRF\_Score(d) = \sum_{m \in M} \frac{1}{60 + rank_m(d)}$$
    The fused list is sorted by rank score, delivering optimal precision.
 
-### 6.2 Real-Time SSE Token Streaming
+### 7.2 Real-Time SSE Token Streaming
 Clients initiate streaming via `POST /api/query/chat`:
 - `event: init`: Returns question metadata and cache status.
 - `event: citations`: Sends array of verified document source excerpts with similarity percentages.
@@ -216,9 +313,9 @@ Clients initiate streaming via `POST /api/query/chat`:
 
 ---
 
-## 7. Multi-Provider & Vector Database Management
+## 8. Multi-Provider & Vector Database Management
 
-### 7.1 LLM Providers
+### 8.1 LLM Providers
 
 #### Ollama (Default Local Engine)
 - Zero external network requests; complete privacy and data confidentiality.
@@ -232,7 +329,7 @@ Clients initiate streaming via `POST /api/query/chat`:
 - Default embedding model: `text-embedding-004`
 - Set `GEMINI_API_KEY` in `.env`.
 
-### 7.2 Vector Store Engines
+### 8.2 Vector Store Engines
 
 #### Qdrant (Default Enterprise Engine)
 - Multi-threaded, scalable vector similarity search engine written in Rust.
@@ -245,9 +342,9 @@ Clients initiate streaming via `POST /api/query/chat`:
 
 ---
 
-## 8. Monitoring, Bull-Board & Operations
+## 9. Monitoring, Bull-Board & Operations
 
-### 8.1 Bull-Board Background Queue Dashboard
+### 9.1 Bull-Board Background Queue Dashboard
 When Redis is running, Bull-Board is automatically mounted at:
 ```
 http://localhost:3000/admin/queues
@@ -258,26 +355,13 @@ Features:
 - Retry failed jobs with one click.
 - Clean up completed or stalled job records.
 
-### 8.2 Health Checks & Probes
-- **`/health`**: Returns JSON status of core services:
-  ```json
-  {
-    "status": "ok",
-    "uptime": 124.5,
-    "timestamp": "2026-11-28T11:15:00.000Z",
-    "environment": "development",
-    "services": {
-      "mongodb": "connected",
-      "redis": "connected",
-      "defaultVectorStore": "qdrant"
-    }
-  }
-  ```
+### 9.2 Health Checks & Probes
+- **`/health`**: Returns JSON status of core services (MongoDB, Redis, Qdrant).
 - **`/api/status`**: Detailed connectivity status for Gemini, Ollama, and Qdrant.
 
 ---
 
-## 9. Testing Pyramid & Quality Assurance
+## 10. Testing Pyramid & Quality Assurance
 
 The codebase includes an enterprise 4-tier testing pyramid using **Vitest** and **Supertest**:
 
@@ -311,7 +395,7 @@ npm run test:e2e           # Tier 4: End-to-End
 
 ---
 
-## 10. Troubleshooting & Frequently Asked Questions
+## 11. Troubleshooting & Frequently Asked Questions
 
 ### Q1: What happens if MongoDB is offline?
 **A:** The platform includes **Repository Resilience**. `MongoUserRepository` automatically falls back to the embedded JSON user store (`./data/users.json`), allowing offline unit testing and development to continue uninterrupted without crashes.

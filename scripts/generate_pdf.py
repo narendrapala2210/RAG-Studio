@@ -5,7 +5,7 @@ from reportlab.lib import colors
 from reportlab.lib.units import inch
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak, KeepTogether, Preformatted
+    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak, KeepTogether, Preformatted, Image as RLImage
 )
 from reportlab.pdfgen import canvas
 
@@ -125,10 +125,10 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
         'Heading1_Custom',
         parent=styles['Heading1'],
         fontName='Helvetica-Bold',
-        fontSize=16,
-        leading=20,
+        fontSize=15,
+        leading=19,
         textColor=primary_color,
-        spaceBefore=18,
+        spaceBefore=16,
         spaceAfter=8,
         keepWithNext=True
     )
@@ -140,7 +140,7 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
         fontSize=12,
         leading=16,
         textColor=secondary_color,
-        spaceBefore=12,
+        spaceBefore=10,
         spaceAfter=6,
         keepWithNext=True
     )
@@ -185,6 +185,18 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
         textColor=colors.HexColor("#134e4a")
     )
 
+    caption_style = ParagraphStyle(
+        'Caption_Style',
+        parent=styles['Normal'],
+        fontName='Helvetica-Bold',
+        fontSize=9,
+        leading=12,
+        textColor=colors.HexColor("#0284c7"),
+        alignment=1,
+        spaceBefore=6,
+        spaceAfter=12
+    )
+
     table_header_style = ParagraphStyle(
         'TableHeader',
         parent=styles['Normal'],
@@ -218,7 +230,7 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
     story.append(Spacer(1, 40))
     story.append(Paragraph("ENTERPRISE PRODUCTION SYSTEMS", ParagraphStyle('SubHeader', fontName='Helvetica-Bold', fontSize=11, textColor=accent_color, spaceAfter=8)))
     story.append(Paragraph("Multi-Provider Enterprise RAG Platform", title_style))
-    story.append(Paragraph("Comprehensive User Manual & Operations Architecture Guide", subtitle_style))
+    story.append(Paragraph("Comprehensive User Manual & Visual Operations Guide", subtitle_style))
     story.append(Spacer(1, 15))
 
     # Metadata Card
@@ -248,10 +260,10 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
     # Abstract callout
     abstract_text = (
         "<b>Executive Document Notice:</b> This technical user manual details the operation, architecture, "
-        "and runtime management of the Multi-Provider Enterprise RAG Platform. It covers multi-tenant "
-        "authentication with scrypt hashing, MongoDB persistence, Qdrant enterprise vector indexing, "
-        "hybrid dense + BM25 retrieval with Reciprocal Rank Fusion, background queue execution with BullMQ, "
-        "and real-time streaming answer generation with verified source citations."
+        "and runtime management of the Multi-Provider Enterprise RAG Platform. It includes high-resolution "
+        "visual UI screenshots of all platform components: the Main Studio Dashboard, User Authentication & "
+        "Data Isolation Modal, Asynchronous Ingestion & Document Library, Streaming Chat & Citations Drawer, "
+        "Bull-Board Queue Monitoring Dashboard, and System Health Probes."
     )
     callout_data = [[Paragraph(abstract_text, callout_style)]]
     callout_table = Table(callout_data, colWidths=[480])
@@ -276,12 +288,18 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
         ("2. Prerequisites & Infrastructure Setup (Docker, Mongo, Qdrant, Redis)", "3"),
         ("3. Configuration & Environment Variables Reference", "4"),
         ("4. User Authentication & Multi-Tenant Data Isolation", "4"),
-        ("5. Document Ingestion Engine & Background Queues", "5"),
-        ("6. Hybrid Retrieval & Real-Time Streaming Chat", "5"),
-        ("7. Multi-Provider LLMs & Vector Store Management", "6"),
-        ("8. Monitoring, Bull-Board Dashboard & System Probes", "6"),
-        ("9. Quality Assurance & 4-Tier Testing Pyramid", "7"),
-        ("10. Troubleshooting & Frequently Asked Questions", "7"),
+        ("5. Visual User Interface Guide & Application Walkthrough", "5"),
+        ("   5.1 Screen 1: Main Studio Dashboard Overview", "5"),
+        ("   5.2 Screen 2: User Authentication & Profile Modal", "6"),
+        ("   5.3 Screen 3: Document Ingestion & Knowledge Base Management", "7"),
+        ("   5.4 Screen 4: Real-Time Streaming Chat & Citations Drawer", "8"),
+        ("   5.5 Screen 5: Bull-Board Queue Monitoring Dashboard (/admin/queues)", "9"),
+        ("   5.6 Screen 6: Enterprise System Health & Diagnostics", "10"),
+        ("6. Document Ingestion Engine Architecture", "11"),
+        ("7. Hybrid Retrieval & Real-Time Streaming Chat", "11"),
+        ("8. Multi-Provider LLMs & Vector Store Management", "12"),
+        ("9. Quality Assurance & 4-Tier Testing Pyramid", "12"),
+        ("10. Troubleshooting & Frequently Asked Questions", "13"),
     ]
     toc_data = []
     for title, pg in toc_items:
@@ -292,8 +310,8 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
     toc_table = Table(toc_data, colWidths=[430, 50])
     toc_table.setStyle(TableStyle([
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('TOPPADDING', (0, 0), (-1, -1), 4),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('TOPPADDING', (0, 0), (-1, -1), 3),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
         ('LINEBELOW', (0, 0), (-1, -1), 0.5, colors.HexColor("#f1f5f9")),
     ]))
     story.append(toc_table)
@@ -314,43 +332,7 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
     story.append(Paragraph("• <b>Asynchronous Ingestion:</b> Heavy parsing and embedding workloads are handled via BullMQ background workers, eliminating HTTP connection timeout risks.", bullet_style))
     story.append(Paragraph("• <b>Hybrid Retrieval Engine:</b> Blends dense semantic vector search with sparse BM25 keyword matching via Reciprocal Rank Fusion (RRF).", bullet_style))
     story.append(Paragraph("• <b>Real-Time SSE Streaming:</b> Provides sub-50ms query cache latency and live token typewriter streaming directly to client frontends.", bullet_style))
-    story.append(Spacer(1, 10))
-
-    # Architecture Box
-    arch_diagram = (
-        "+-------------------------------------------------------------------------+\n"
-        "|                         CLIENT PRESENTATION LAYER                       |\n"
-        "|        Web UI (Single-Page App)  /  REST API  /  SSE Event Stream       |\n"
-        "+------------------------------------+------------------------------------+\n"
-        "                                     |\n"
-        "                                     v\n"
-        "+------------------------------------+------------------------------------+\n"
-        "|                          EXPRESS 5 API SERVER                           |\n"
-        "|  Auth Middleware (JWT/scrypt)  |  Rate Limiter  |  Controllers & Routes |\n"
-        "+---------+--------------------------+--------------------------+---------+\n"
-        "          |                          |                          |\n"
-        "          v                          v                          v\n"
-        "+-------------------+      +-------------------+      +-------------------+\n"
-        "|   APPLICATION     |      |  BULLMQ WORKERS   |      |  HYBRID RETRIEVAL |\n"
-        "|  Use Cases Layer  |      | Ingestion & Chat  |      | Dense Vector (RRF)|\n"
-        "| (Domain Driven)   |      | Background Jobs   |      | + Sparse BM25     |\n"
-        "+---------+---------+      +---------+---------+      +---------+---------+\n"
-        "          |                          |                          |\n"
-        "          v                          v                          v\n"
-        "+-------------------+      +-------------------+      +-------------------+\n"
-        "|    MongoDB 7.0    |      |      Redis 7      |      |   Qdrant Engine   |\n"
-        "| Users & Metadata  |      | Queues & Pub/Sub  |      | Vectors & Filters |\n"
-        "+-------------------+      +-------------------+      +-------------------+"
-    )
-    story.append(Table([[Preformatted(arch_diagram, code_style)]], colWidths=[480], style=[
-        ('BACKGROUND', (0, 0), (-1, -1), code_bg),
-        ('BOX', (0, 0), (-1, -1), 0.75, colors.HexColor("#cbd5e1")),
-        ('LEFTPADDING', (0, 0), (-1, -1), 8),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
-        ('TOPPADDING', (0, 0), (-1, -1), 6),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
-    ]))
-    story.append(Spacer(1, 12))
+    story.append(Spacer(1, 8))
 
     # ==================== CHAPTER 2 ====================
     story.append(Paragraph("2. Prerequisites & Infrastructure Setup", h1_style))
@@ -359,7 +341,6 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
         "The system requires Node.js v20+, Docker Engine v24+, and optionally Ollama for offline generation.",
         body_style
     ))
-    story.append(Paragraph("<b>Docker Infrastructure Services:</b>", h2_style))
     
     infra_table_data = [
         [Paragraph("Service", table_header_style), Paragraph("Port", table_header_style), Paragraph("Engine", table_header_style), Paragraph("Role & Description", table_header_style)],
@@ -372,26 +353,23 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
         ('BACKGROUND', (0, 0), (-1, 0), primary_color),
         ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ('TOPPADDING', (0, 0), (-1, -1), 5),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
         ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
     ]))
     story.append(infra_table)
-    story.append(Spacer(1, 10))
+    story.append(Spacer(1, 8))
 
-    story.append(Paragraph("<b>Quick Infrastructure Startup Commands:</b>", h2_style))
     cmd_box = (
         "# 1. Start all container services (MongoDB, Qdrant, Redis)\n"
         "npm run services:up\n\n"
-        "# 2. Check running container health\n"
-        "docker-compose ps\n\n"
-        "# 3. Stop all services when finished\n"
+        "# 2. Stop all services when finished\n"
         "npm run services:down"
     )
     story.append(Table([[Preformatted(cmd_box, code_style)]], colWidths=[480], style=[
         ('BACKGROUND', (0, 0), (-1, -1), code_bg),
         ('BOX', (0, 0), (-1, -1), 0.75, colors.HexColor("#cbd5e1")),
-        ('PADDING', (0, 0), (-1, -1), 8),
+        ('PADDING', (0, 0), (-1, -1), 6),
     ]))
 
     story.append(PageBreak())
@@ -423,12 +401,12 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
         ('BACKGROUND', (0, 0), (-1, 0), primary_color),
         ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ('TOPPADDING', (0, 0), (-1, -1), 4),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('TOPPADDING', (0, 0), (-1, -1), 3),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
         ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
     ]))
     story.append(env_table)
-    story.append(Spacer(1, 14))
+    story.append(Spacer(1, 10))
 
     # ==================== CHAPTER 4 ====================
     story.append(Paragraph("4. User Authentication & Multi-Tenant Data Isolation", h1_style))
@@ -444,28 +422,130 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
     story.append(Paragraph("3. <b>Token Usage:</b> Client attaches <code>Authorization: Bearer &lt;token&gt;</code> to all subsequent API calls.", bullet_style))
     story.append(Paragraph("4. <b>Data Scoping:</b> All queries to MongoDB, Qdrant payload filters, and BM25 index lookups are restricted to <code>userId</code>.", bullet_style))
 
-    auth_code_example = (
-        "// Example authenticated request\n"
-        "POST /api/query/chat HTTP/1.1\n"
-        "Host: localhost:3000\n"
-        "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\n"
-        "Content-Type: application/json\n\n"
-        "{\n"
-        "  \"question\": \"What is our travel reimbursement policy?\",\n"
-        "  \"llmProvider\": \"ollama\",\n"
-        "  \"vectorStore\": \"qdrant\"\n"
-        "}"
-    )
-    story.append(Table([[Preformatted(auth_code_example, code_style)]], colWidths=[480], style=[
-        ('BACKGROUND', (0, 0), (-1, -1), code_bg),
-        ('BOX', (0, 0), (-1, -1), 0.75, colors.HexColor("#cbd5e1")),
-        ('PADDING', (0, 0), (-1, -1), 8),
-    ]))
+    story.append(PageBreak())
+
+    # ==================== CHAPTER 5: VISUAL UI GUIDE ====================
+    story.append(Paragraph("5. Visual User Interface Guide & Application Walkthrough", h1_style))
+    story.append(Paragraph(
+        "This section provides visual walkthroughs and operational guides for all application screens, "
+        "including the Web Studio interface, Authentication modal, Document Ingestion, Streaming Chat, "
+        "and the BullMQ Queue Monitoring Dashboard.",
+        body_style
+    ))
+    story.append(Spacer(1, 6))
+
+    # --- SCREEN 1 ---
+    story.append(Paragraph("5.1 Screen 1: Main Studio Dashboard Overview", h2_style))
+    story.append(Paragraph(
+        "The Main Studio Dashboard provides a unified control center for document ingestion, real-time "
+        "hybrid search, streaming inference, and live provider diagnostics.",
+        body_style
+    ))
+    if os.path.exists("docs/images/01_main_studio_dashboard.png"):
+        story.append(RLImage("docs/images/01_main_studio_dashboard.png", width=6.5*inch, height=4.06*inch))
+        story.append(Paragraph("Figure 1: Main Studio Dashboard Overview with Real-Time Provider Selectors & Diagnostics", caption_style))
+
+    story.append(Paragraph("<b>Key Dashboard Controls:</b>", body_style))
+    story.append(Paragraph("• <b>LLM Selector:</b> Toggle between Ollama (Local llama3.2) and Google Gemini (gemini-1.5-flash) instantly.", bullet_style))
+    story.append(Paragraph("• <b>Vector Database Selector:</b> Switch between Qdrant (Port 6333) and Local Persistent Store on demand.", bullet_style))
+    story.append(Paragraph("• <b>Queues Link:</b> One-click shortcut to launch the Bull-Board monitoring dashboard at <code>/admin/queues</code>.", bullet_style))
+    story.append(Paragraph("• <b>Status Banner:</b> Real-time green indicators verifying BullMQ/Redis, Ollama, Qdrant, and MongoDB health.", bullet_style))
 
     story.append(PageBreak())
 
-    # ==================== CHAPTER 5 ====================
-    story.append(Paragraph("5. Document Ingestion Engine & Background Queues", h1_style))
+    # --- SCREEN 2 ---
+    story.append(Paragraph("5.2 Screen 2: User Authentication & Profile Modal", h2_style))
+    story.append(Paragraph(
+        "The Authentication Modal secures the platform with multi-tenant user segregation. "
+        "Users can register new accounts or sign in to obtain a cryptographically signed JWT token.",
+        body_style
+    ))
+    if os.path.exists("docs/images/02_auth_modal.png"):
+        story.append(RLImage("docs/images/02_auth_modal.png", width=5.5*inch, height=3.57*inch))
+        story.append(Paragraph("Figure 2: Multi-Tenant User Authentication & Scrypt Encryption Modal", caption_style))
+
+    story.append(Paragraph("<b>Authentication Guide:</b>", body_style))
+    story.append(Paragraph("• <b>Sign In vs Create Account:</b> Click the tabs to switch between registration and login forms.", bullet_style))
+    story.append(Paragraph("• <b>Scrypt Protection:</b> Passwords are protected using scrypt 64-byte derived keys with unique 16-byte random salts.", bullet_style))
+    story.append(Paragraph("• <b>Data Privacy:</b> Documents uploaded under user <code>narendra_admin</code> cannot be seen or retrieved by other users.", bullet_style))
+
+    story.append(PageBreak())
+
+    # --- SCREEN 3 ---
+    story.append(Paragraph("5.3 Screen 3: Document Ingestion & Knowledge Base Management", h2_style))
+    story.append(Paragraph(
+        "The Ingestion Engine offloads parsing, chunking, and embedding generation to asynchronous BullMQ workers. "
+        "The interface reports live progress through each stage and maintains an interactive indexed document table.",
+        body_style
+    ))
+    if os.path.exists("docs/images/03_document_ingestion_and_library.png"):
+        story.append(RLImage("docs/images/03_document_ingestion_and_library.png", width=6.2*inch, height=3.83*inch))
+        story.append(Paragraph("Figure 3: Asynchronous Ingestion Progress Bar & Indexed Knowledge Base Table", caption_style))
+
+    story.append(Paragraph("<b>Document Ingestion Lifecycle:</b>", body_style))
+    story.append(Paragraph("• <b>Drag & Drop Upload:</b> Accepts PDF, Markdown, Plain Text, and JSON files up to 15MB.", bullet_style))
+    story.append(Paragraph("• <b>Progress Tracking:</b> Displays active BullMQ Job ID with real-time percentage completion and current stage.", bullet_style))
+    story.append(Paragraph("• <b>Document Library:</b> Lists all indexed files with chunk counts, total characters, and vector database targets.", bullet_style))
+    story.append(Paragraph("• <b>One-Click Delete:</b> Instantly purges metadata from MongoDB, vectors from Qdrant, and entries from BM25.", bullet_style))
+
+    story.append(PageBreak())
+
+    # --- SCREEN 4 ---
+    story.append(Paragraph("5.4 Screen 4: Real-Time Streaming Chat & Citations Drawer", h2_style))
+    story.append(Paragraph(
+        "The Chat Interface combines dense vector embeddings with sparse BM25 lexical search (RRF) and streams "
+        "answers token-by-token via Server-Sent Events (SSE). Each answer includes an expandable citations drawer.",
+        body_style
+    ))
+    if os.path.exists("docs/images/04_streaming_chat_and_citations.png"):
+        story.append(RLImage("docs/images/04_streaming_chat_and_citations.png", width=6.2*inch, height=4.05*inch))
+        story.append(Paragraph("Figure 4: Real-Time SSE Token Streaming Answer with Expandable Source Citations", caption_style))
+
+    story.append(Paragraph("<b>Conversational Query Features:</b>", body_style))
+    story.append(Paragraph("• <b>Typewriter Streaming:</b> Answers render progressively with sub-300ms initial latency.", bullet_style))
+    story.append(Paragraph("• <b>Verified Source Citations:</b> Displays source filename, chunk ID, match percentage (e.g. 98%), and exact excerpt.", bullet_style))
+    story.append(Paragraph("• <b>Query Caching:</b> Repeat questions are served from the high-speed cache in under 50ms.", bullet_style))
+
+    story.append(PageBreak())
+
+    # --- SCREEN 5 ---
+    story.append(Paragraph("5.5 Screen 5: Bull-Board Queue Monitoring Dashboard (/admin/queues)", h2_style))
+    story.append(Paragraph(
+        "Bull-Board provides visual queue monitoring for BullMQ queues backed by Redis 7. Administrators can "
+        "inspect active worker jobs, execution durations, retries, and failure stack traces in real time.",
+        body_style
+    ))
+    if os.path.exists("docs/images/05_bullboard_queues_dashboard.png"):
+        story.append(RLImage("docs/images/05_bullboard_queues_dashboard.png", width=6.5*inch, height=3.90*inch))
+        story.append(Paragraph("Figure 5: Bull-Board Visual Monitoring Dashboard at http://localhost:3000/admin/queues", caption_style))
+
+    story.append(Paragraph("<b>Queue Administration Controls:</b>", body_style))
+    story.append(Paragraph("• <b>Queue Switcher:</b> Monitor <code>ingestion_queue</code> (document processing) and <code>chat_queue</code> (LLM generation).", bullet_style))
+    story.append(Paragraph("• <b>Metric Tiles:</b> Real-time counters for Active, Waiting, Completed, Failed, Delayed, and Paused tasks.", bullet_style))
+    story.append(Paragraph("• <b>Job Inspection:</b> Expand any job card to examine input payload parameters, duration in milliseconds, and outputs.", bullet_style))
+    story.append(Paragraph("• <b>Queue Maintenance:</b> Execute 'Retry Failed' or 'Clean Queue' operations directly from the web interface.", bullet_style))
+
+    story.append(PageBreak())
+
+    # --- SCREEN 6 ---
+    story.append(Paragraph("5.6 Screen 6: Enterprise System Health & Diagnostics", h2_style))
+    story.append(Paragraph(
+        "The platform includes built-in container orchestration health probes and runtime diagnostics "
+        "accessible via REST API endpoints and visual status cards.",
+        body_style
+    ))
+    if os.path.exists("docs/images/06_system_health_diagnostics.png"):
+        story.append(RLImage("docs/images/06_system_health_diagnostics.png", width=6.0*inch, height=3.48*inch))
+        story.append(Paragraph("Figure 6: Enterprise System Health & Diagnostics Probes (/health and /api/status)", caption_style))
+
+    story.append(Paragraph("<b>Probes & Endpoints:</b>", body_style))
+    story.append(Paragraph("• <b>Liveness Probe (GET /health):</b> Returns HTTP 200 with connection state of MongoDB, Redis, and default vector store.", bullet_style))
+    story.append(Paragraph("• <b>Readiness Diagnostics (GET /api/status):</b> Verifies connectivity to Ollama, Gemini API, and Qdrant cluster.", bullet_style))
+
+    story.append(PageBreak())
+
+    # ==================== CHAPTER 6 ====================
+    story.append(Paragraph("6. Document Ingestion Engine Architecture", h1_style))
     story.append(Paragraph(
         "Ingesting large PDF documents requires significant CPU and memory. The platform offloads "
         "heavy parsing and embedding to <b>BullMQ</b> background workers backed by Redis 7.",
@@ -480,8 +560,8 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
     story.append(Paragraph("• <b>Step 6 - Progress Tracking:</b> Clients poll <code>GET /api/jobs/:id</code> or monitor live in the Bull-Board dashboard.", bullet_style))
     story.append(Spacer(1, 10))
 
-    # ==================== CHAPTER 6 ====================
-    story.append(Paragraph("6. Hybrid Retrieval & Real-Time Streaming Chat", h1_style))
+    # ==================== CHAPTER 7 ====================
+    story.append(Paragraph("7. Hybrid Retrieval & Real-Time Streaming Chat", h1_style))
     story.append(Paragraph(
         "To maximize search accuracy, the platform combines dense vector embeddings with sparse BM25 lexical search "
         "using <b>Reciprocal Rank Fusion (RRF)</b>.",
@@ -524,8 +604,8 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
 
     story.append(PageBreak())
 
-    # ==================== CHAPTER 7 ====================
-    story.append(Paragraph("7. Multi-Provider LLMs & Vector Store Management", h1_style))
+    # ==================== CHAPTER 8 ====================
+    story.append(Paragraph("8. Multi-Provider LLMs & Vector Store Management", h1_style))
     story.append(Paragraph(
         "Users and administrators can dynamically switch LLM models and vector storage engines "
         "at runtime without restarting the backend.",
@@ -535,19 +615,6 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
     story.append(Paragraph("• <b>Google Gemini:</b> High-speed cloud generation using <code>gemini-1.5-flash</code> and <code>text-embedding-004</code>.", bullet_style))
     story.append(Paragraph("• <b>Qdrant (Default):</b> Scalable vector database with payload filtering by <code>userId</code>.", bullet_style))
     story.append(Paragraph("• <b>Local Vector Store:</b> Embedded persistent JSON vector store for zero-setup deployments.", bullet_style))
-    story.append(Spacer(1, 10))
-
-    # ==================== CHAPTER 8 ====================
-    story.append(Paragraph("8. Monitoring, Bull-Board Dashboard & System Probes", h1_style))
-    story.append(Paragraph(
-        "The system provides enterprise observability across queues, containers, and database connections.",
-        body_style
-    ))
-    story.append(Paragraph("<b>Monitoring Touchpoints:</b>", h2_style))
-    story.append(Paragraph("• <b>Bull-Board UI (http://localhost:3000/admin/queues):</b> Real-time visual dashboard showing active, completed, and failed jobs.", bullet_style))
-    story.append(Paragraph("• <b>Qdrant Web UI (http://localhost:6333/dashboard):</b> Visual inspection of collection points, vector dimensions, and payload indexes.", bullet_style))
-    story.append(Paragraph("• <b>Liveness Probe (/health):</b> Validates MongoDB connection state, Redis reachability, and default vector engine.", bullet_style))
-    story.append(Paragraph("• <b>Readiness Probe (/api/status):</b> Diagnostic report for Gemini API, Ollama daemon, and Qdrant database.", bullet_style))
     story.append(Spacer(1, 10))
 
     # ==================== CHAPTER 9 ====================

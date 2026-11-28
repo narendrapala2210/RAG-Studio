@@ -300,7 +300,7 @@ npm run test:watch
 
 ---
 
-## 💡 Demo Walkthrough (Presentation Script)
+## 💡 Walkthrough (Presentation Script)
 
 1. **Start Services & App**:
    ```bash
