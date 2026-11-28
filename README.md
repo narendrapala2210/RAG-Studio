@@ -2,7 +2,7 @@
 
 A modular, production-ready Retrieval-Augmented Generation (RAG) system built with **Node.js, Express 5, and TypeScript** following **Clean Architecture** principles.
 
-Features multi-tenant user authentication, enterprise security hardening (Helmet CSP/HSTS, CORS whitelist, Multer extension filters, Bull-Board protection), persistent metadata storage with **MongoDB (Mongoose)**, enterprise vector search with **Qdrant**, hybrid retrieval (**Dense Vector + Sparse BM25 + Reciprocal Rank Fusion**), two-stage precision reranking (**Cross-Encoder + Cohere API**), persistent multi-turn chat sessions, background job queues with **BullMQ & Redis 7**, query caching, full-stack Docker multi-stage containerization, and real-time Server-Sent Events (SSE) streaming answers with citation tracking.
+Features multi-tenant user authentication, enterprise security hardening (Helmet CSP/HSTS, CORS whitelist, Multer extension filters, Bull-Board protection), persistent metadata storage with **MongoDB (Mongoose)**, enterprise vector search with **Qdrant**, hybrid retrieval (**Dense Vector + Sparse BM25 + Reciprocal Rank Fusion**), two-stage precision reranking (**Cross-Encoder + Cohere API**), hierarchical parent-child chunking (**Small-to-Big Retrieval**), automated RAG quality evaluation suite (**RAG Triad Metrics**), interactive Web UI conversation drawer, background job queues with **BullMQ & Redis 7**, query caching, full-stack Docker multi-stage containerization, GitHub Actions CI/CD pipeline, and real-time Server-Sent Events (SSE) streaming answers with citation tracking.
 
 **Author:** Narendra  
 **License:** Enterprise / MIT  
@@ -30,25 +30,38 @@ Features multi-tenant user authentication, enterprise security hardening (Helmet
   - **Cryptographic Security**: High-entropy scrypt password hashing (16-byte random salt, 64-byte key length) and HMAC-SHA256 JWT bearer token issuance.
   - **Rate Limiting Protection**: Sliding window rate limiting (`express-rate-limit`) protecting auth, document ingestion, and chat inference endpoints.
 
+- **Interactive Web UI & Session Drawer**:
+  - Segmented sidebar tabs toggling between Knowledge Base upload/library and **Saved Chat Sessions**.
+  - **`+ New Chat`** button to initiate fresh dialogues with active session indicator badge.
+  - Instant historical message loading with verified source citation accordions.
+  - One-click conversation cascade deletion with instant reactive UI refresh.
+
 - **Persistent Multi-Turn Chat Sessions**:
   - **Conversation Management**: Full REST CRUD endpoints (`/api/conversations`) for managing named chat sessions.
   - **Message History & Memory**: Messages stored in MongoDB with roles (`user`, `assistant`), content, timestamps, and exact citation source cards.
   - **Conversational Memory Injection**: Recent turns automatically incorporated into RAG inference queries for contextual follow-up questions.
 
-- **Persistent Database Layer (MongoDB via Mongoose)**:
-  - **User Store**: Indexed on `userId` (unique), `username` (unique), and `email` (unique).
-  - **Document Metadata**: Indexed on `documentId`, `userId`, and `status` (`pending` → `processing` → `indexed` → `failed`).
-  - **Conversation & Message Stores**: Compound index on `{ userId: 1, updatedAt: -1 }` and `{ conversationId: 1, createdAt: 1 }`.
-  - **Repository Resilience**: Automatic fallback to local persistence if MongoDB is temporarily offline in lightweight dev/test environments.
+- **Hierarchical Parent-Child Chunking (Small-to-Big Retrieval)**:
+  - Splits documents into focused child chunks for high-precision dense vector matching and keyword indexing.
+  - Links child chunks to broader parent context blocks (`parentId`, `parentText`).
+  - Automatically deduplicates and injects the complete parent context into LLM prompts to eliminate fragmented contexts.
 
 - **Two-Stage Advanced RAG Retrieval & Reranking**:
   - **Stage 1: High-Recall Hybrid Retrieval**: Combines **Dense Semantic Embeddings** (Qdrant) with **Sparse Lexical BM25** search using Reciprocal Rank Fusion (RRF, $k=60$) to build a 16-candidate pool.
   - **Stage 2: Precision Cross-Encoder Reranking**: Re-scores candidate chunks using cross-attention token interaction, exact phrase matching bonus, contiguous bigram co-occurrence, and positional early-mention density, with seamless fallback to Cohere Rerank API.
 
+- **Automated RAG Quality & Evaluation Suite (`/api/eval`)**:
+  - Evaluates retrieval and generation against the classic **RAG Triad**:
+    - **Context Recall**: Percentage of ground truth reference context covered by retrieved citations.
+    - **Context Precision**: Rank-discounted signal-to-noise ratio of retrieved chunks.
+    - **Answer Faithfulness**: Sentence-level claim verification against source context to eliminate hallucinations.
+    - **Answer Relevance**: Semantic alignment and intent coverage between query and response.
+  - Endpoints: `POST /api/eval/benchmark` and `POST /api/eval/query`.
+
 - **Multi-Provider LLM & Embedding Switching**:
   - **OpenAI**: Support for `gpt-4o-mini` (default), `gpt-4o`, and `o1-mini` with 768-dim reduced embeddings (`text-embedding-3-small`, `text-embedding-3-large`) for unified Qdrant schema compatibility.
   - **Google Gemini SDK**: `gemini-1.5-flash` and `text-embedding-004`.
-  - **Ollama (100% Local & Free)**: Offline inference via `llama3.2` and `nomic-embed-text`.
+  - **Ollama (100% Local & Free)**: Offline inference via `llama3.2` and `nomic-embed-text` with deterministic offline resilience fallback.
   - Dynamic runtime switching per request without backend restarts.
 
 - **Asynchronous Job Queues & Worker Scaling**:
@@ -61,33 +74,37 @@ Features multi-tenant user authentication, enterprise security hardening (Helmet
   - Multi-stage `Dockerfile` with Alpine builder and secure non-root `nodejs` production runner.
   - Orchestrated `docker-compose.yml` including `mongodb`, `qdrant`, `redis`, `api`, and `worker` services.
 
+- **CI/CD Pipeline (GitHub Actions)**:
+  - Matrix testing across Node 20 & 22 executing the entire 4-tier testing pyramid and Docker image build verification on every commit.
+
 - **4-Tier Testing Pyramid (Vitest & Supertest)**:
-  - 100% passing test pyramid: Unit, Integration, API Contract, and End-to-End lifecycle tests (20 test suites, 72 automated tests).
+  - 100% passing test pyramid: Unit, Integration, API Contract, Evaluation, and End-to-End lifecycle tests (23 test suites, 80 automated tests).
 
 ---
 
 ## 🏗️ Architecture & Project Structure
 
 ```
+├── .github/workflows/ci.yml              # GitHub Actions CI/CD matrix pipeline
 ├── public/                               # Built-in Interactive Web UI
-│   ├── index.html                        # Single-page interface
+│   ├── index.html                        # Single-page interface with Sessions Drawer
 │   ├── styles.css                        # Modern dark-mode styling
-│   └── app.js                            # SSE event consumer & DOM handlers
+│   └── app.js                            # SSE event consumer, Auth & Session switcher
 ├── src/
 │   ├── core/                             # Cross-cutting concerns
 │   │   ├── errors/                       # AppError, ValidationError, AuthError, NotFoundError
 │   │   └── logging/                      # Pino production-grade structured logger
 │   ├── domain/                           # Pure business entities & contracts
 │   │   ├── models/                       # User, Citation, DocumentChunk, SearchResult
-│   │   └── repositories/                 # IUserRepository, IDocumentRepository interfaces
+│   │   └── repositories/                 # IUserRepository, IDocumentRepository, IConversationRepository
 │   ├── application/                      # Application Use Cases
 │   │   ├── auth/                         # RegisterUseCase, LoginUseCase
 │   │   ├── documents/                    # IngestDocumentUseCase
 │   │   └── query/                        # SearchChunksUseCase
 │   ├── infrastructure/                   # External adapters & storage
 │   │   ├── database/                     # MongoDB connection, Mongoose schemas & repositories
-│   │   │   ├── schemas/                  # user.schema.ts, document.schema.ts, conversation.schema.ts, message.schema.ts
-│   │   │   └── repositories/             # mongo-user.repository.ts, mongo-document.repository.ts, mongo-conversation.repository.ts
+│   │   │   ├── schemas/                  # user, document, conversation, message schemas
+│   │   │   └── repositories/             # mongo-user, mongo-document, mongo-conversation repos
 │   │   └── repositories/                 # json-user.repository.ts (resilience fallback)
 │   ├── config/                           # Environment configuration
 │   │   ├── app.config.ts                 # Zod-validated nested config
@@ -99,6 +116,7 @@ Features multi-tenant user authentication, enterprise security hardening (Helmet
 │   │   ├── auth.controller.ts            # Register, login, me
 │   │   ├── document.controller.ts        # Upload, list, delete documents
 │   │   ├── conversation.controller.ts    # Create, list, get, delete conversations
+│   │   ├── eval.controller.ts            # Benchmark report and ad-hoc query evaluation
 │   │   ├── job.controller.ts             # BullMQ background job polling
 │   │   └── query.controller.ts           # Hybrid search & SSE streaming chat
 │   ├── routes/                           # Route definitions & mounting
@@ -110,7 +128,8 @@ Features multi-tenant user authentication, enterprise security hardening (Helmet
 │   ├── services/                         # Technical domain services
 │   │   ├── auth/                         # Crypto & token services
 │   │   ├── cache/                        # Query caching & invalidation
-│   │   ├── ingestion/                    # Document parser (PDF/TXT/MD) & recursive chunker
+│   │   ├── evaluation/                   # RAG Triad evaluation & benchmark reporting
+│   │   ├── ingestion/                    # Parser, recursive chunker & hierarchical chunker
 │   │   ├── providers/                    # Gemini, Ollama, & OpenAI adapters
 │   │   └── search/                       # BM25 sparse index, RRF fusion, & Reranker
 │   ├── app.ts                            # Express application setup
@@ -188,16 +207,19 @@ Open `http://localhost:3000` to access the interactive web interface, or `http:/
 
 ## 🧪 Comprehensive 4-Tier Testing Suite
 
-The testing pyramid spans 20 test suites with 72 automated tests executing across all layers:
+The testing pyramid spans 23 test suites with 80 automated tests executing across all layers:
 
 ```bash
-# Run complete test suite (20 suites, 72 tests)
+# Run complete test suite (23 suites, 80 tests)
 npm test
 
+# Run RAG Triad evaluation benchmark
+npm run test:eval
+
 # Run specific test tiers
-npm run test:unit          # Unit: Crypto, BM25, RRF, Chunker, Reranker, OpenAI Provider
+npm run test:unit          # Unit: Crypto, BM25, RRF, Chunker, Hierarchical, Reranker, OpenAI, Eval
 npm run test:integration   # Integration: MongoDB, Qdrant, User Store, Cache, Conversations
-npm run test:api           # API Contracts: Auth, Documents, Rate Limiter, Health, Conversations
+npm run test:api           # API Contracts: Auth, Documents, Rate Limiter, Health, Conversations, Eval
 npm run test:e2e           # End-to-End: Full multi-user isolation lifecycle
 ```
 

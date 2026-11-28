@@ -433,28 +433,31 @@ Features:
 
 ## 12. Testing Pyramid & Quality Assurance
 
-The codebase includes an enterprise 4-tier testing pyramid using **Vitest** and **Supertest** covering 20 test suites and 72 automated tests:
+The codebase includes an enterprise 4-tier testing pyramid using **Vitest** and **Supertest** covering 23 test suites and 80 automated tests:
 
 ```
                        / \
                       /   \      Tier 4: E2E Tests (4)
                      / E2E \     - Full Multi-User RAG Isolation Lifecycle
                     /-------\
-                   /   API   \   Tier 3: API Contract Tests (18)
-                  / Contracts \  - Auth, Upload, Search, Rate Limiter, Conversations
+                   /   API   \   Tier 3: API Contract Tests (21)
+                  / Contracts \  - Auth, Upload, Search, Rate Limiter, Conversations, Eval
                  /-------------\
                 /  Integration  \ Tier 2: Integration Tests (14)
                /   Repositories  \ - MongoDB Repositories, Qdrant, Cache, Conversations
               /-------------------\
-             /     Unit Tests      \ Tier 1: Fast Unit Tests (36)
-            /   Pure Math & Models  \ - Scrypt Crypto, BM25, RRF, Chunker, Reranker, OpenAI
+             /     Unit Tests      \ Tier 1: Fast Unit Tests (41)
+            /   Pure Math & Models  \ - Scrypt Crypto, BM25, RRF, Chunker, Hierarchical, Reranker, OpenAI, Eval
            +-------------------------+
 ```
 
 Run test commands:
 ```bash
-# Execute entire test suite (20 suites, 72 tests)
+# Execute entire test suite (23 suites, 80 tests)
 npm test
+
+# Run RAG Triad evaluation benchmark
+npm run test:eval
 
 # Execute specific tiers
 npm run test:unit          # Tier 1: Unit
