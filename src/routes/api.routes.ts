@@ -15,6 +15,8 @@ import {
   getConversation,
   deleteConversation,
   getConversationMessages,
+  runBenchmarkHandler,
+  evaluateQueryHandler,
 } from '../controllers';
 import { authContextMiddleware, createRateLimiter } from '../middleware';
 import authRouter from './auth.routes';
@@ -89,6 +91,10 @@ router.get('/conversations', listConversations);
 router.get('/conversations/:conversationId', getConversation);
 router.delete('/conversations/:conversationId', deleteConversation);
 router.get('/conversations/:conversationId/messages', getConversationMessages);
+
+// RAG Evaluation & Benchmarking endpoints
+router.post('/eval/benchmark', queryLimiter, runBenchmarkHandler);
+router.post('/eval/query', queryLimiter, evaluateQueryHandler);
 
 // Health & System Status
 router.get('/status', getSystemStatus);

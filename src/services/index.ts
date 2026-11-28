@@ -6,3 +6,4 @@ export * from './rag';
 export * from './search';
 export * from './storage';
 export * from './vectorstore';
+export * from './evaluation';
