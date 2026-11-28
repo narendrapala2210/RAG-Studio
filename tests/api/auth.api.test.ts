@@ -6,7 +6,7 @@ describe('API Contract: /api/auth Endpoints', () => {
   const timestamp = Date.now();
   const testUser = {
     username: `api_user_${timestamp}`,
-    email: `api_${timestamp}@narvex.com`,
+    email: `api_${timestamp}@rag.com`,
     password: 'Password123!',
     displayName: 'API Test User',
   };

@@ -311,7 +311,7 @@ npm run test:watch
    - Open [http://localhost:3000](http://localhost:3000).
    - Check the top header showing **Active Vector DB: Qdrant** and **LLM: Ollama (or Gemini)**.
 3. **Upload Knowledge**:
-   - Drag and drop `sample-data/narvex_handbook.md` into the dropzone.
+   - Drag and drop `sample-data/rag_handbook.md` into the dropzone.
    - Watch the BullMQ background ingestion worker chunk and embed the document in real time.
 4. **Inspect Background Queue**:
    - Open [http://localhost:3000/admin/queues](http://localhost:3000/admin/queues) to inspect the Bull-Board dashboard showing completed jobs.

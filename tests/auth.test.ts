@@ -45,7 +45,7 @@ async function runAuthTests() {
   console.log('Test 3: User Storage & Registration');
   // Clean up any test users
   const testUsername = `user_${Date.now()}`;
-  const testEmail = `${testUsername}@narvex.com`;
+  const testEmail = `${testUsername}@rag.com`;
 
   const user = await userStore.createUser({
     username: testUsername,
