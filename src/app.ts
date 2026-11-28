@@ -1,0 +1,81 @@
+import cors from 'cors';
+import express, { Express, NextFunction, Request, Response } from 'express';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { appConfig } from './config/index.js';
+import { apiRouter } from './routes/index.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const publicPath = path.resolve(__dirname, '../public');
+
+/**
+ * Creates and configures the Express application instance
+ */
+export function createApp(): Express {
+  const app = express();
+
+  // Basic security and parsing middlewares
+  app.use(
+    cors({
+      origin: '*',
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'x-user-id'],
+    })
+  );
+  app.use(express.json({ limit: '15mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '15mb' }));
+
+  // Liveness / readiness probe for health checks & container orchestration
+  app.get('/health', (_req: Request, res: Response) => {
+    res.status(200).json({
+      status: 'ok',
+      uptime: process.uptime(),
+      timestamp: new Date().toISOString(),
+      environment: appConfig.server.nodeEnv,
+    });
+  });
+
+  // Serve static UI frontend
+  app.use(express.static(publicPath));
+
+  // Mount API Router
+  app.use('/api', apiRouter);
+
+  // Client-side routing fallback (SPA index.html)
+  app.get('*', (req: Request, res: Response, next: NextFunction) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/admin')) {
+      return next();
+    }
+    res.sendFile(path.join(publicPath, 'index.html'));
+  });
+
+  // 404 handler for unmatched API routes
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path.startsWith('/api')) {
+      return res.status(404).json({
+        error: `Route not found: ${req.method} ${req.originalUrl}`,
+      });
+    }
+    next();
+  });
+
+  // Centralized production-grade error handling middleware
+  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+    const statusCode = err.status || err.statusCode || 500;
+    const isProduction = appConfig.server.isProduction;
+
+    console.error('[App:Error]', err);
+
+    res.status(statusCode).json({
+      success: false,
+      error: err.message || 'Internal Server Error',
+      ...(isProduction ? {} : { stack: err.stack }),
+    });
+  });
+
+  return app;
+}
+
+export const app: Express = createApp();
+export default app;

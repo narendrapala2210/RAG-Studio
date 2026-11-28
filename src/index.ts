@@ -6,3 +6,4 @@ export * from './controllers/index.js';
 export * from './queues/index.js';
 export * from './routes/index.js';
 export * from './workers/index.js';
+export * from './app.js';
