@@ -48,7 +48,7 @@ export async function startServer(): Promise<http.Server> {
 
   // 2. Check Redis infrastructure health for BullMQ queues
   const redisHealth = await checkRedisHealth();
-  let workerCluster: ReturnType<typeof startWorkers> | null = null;
+  let workerCluster: Awaited<ReturnType<typeof startWorkers>> | null = null;
 
   if (redisHealth.ok) {
     try {
@@ -58,7 +58,11 @@ export async function startServer(): Promise<http.Server> {
     } catch (err: any) {
       console.warn('[Bull-Board] Failed to mount dashboard:', err.message);
     }
-    workerCluster = startWorkers();
+    if (process.env.RUN_WORKERS !== 'false') {
+      workerCluster = await startWorkers();
+    } else {
+      console.log(' ℹ️  In-process workers disabled (RUN_WORKERS=false). Delegating jobs to dedicated worker cluster.');
+    }
   } else {
     console.log(` ℹ️  Redis is offline. Operating in direct synchronous fallback.`);
     console.log(`    (To start Redis & BullMQ queues: npm run redis:up)`);
