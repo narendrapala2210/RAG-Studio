@@ -43,7 +43,7 @@ export async function listConversations(req: Request, res: Response) {
 export async function getConversation(req: Request, res: Response) {
   try {
     const userId = req.userContext?.userId || 'default_user';
-    const { conversationId } = req.params;
+    const conversationId = String(req.params.conversationId);
 
     const conversation = await mongoConversationRepository.getConversation(conversationId, userId);
     if (!conversation) {
@@ -66,7 +66,7 @@ export async function getConversation(req: Request, res: Response) {
 export async function deleteConversation(req: Request, res: Response) {
   try {
     const userId = req.userContext?.userId || 'default_user';
-    const { conversationId } = req.params;
+    const conversationId = String(req.params.conversationId);
 
     const deleted = await mongoConversationRepository.deleteConversation(conversationId, userId);
     if (!deleted) {
@@ -86,7 +86,7 @@ export async function deleteConversation(req: Request, res: Response) {
 export async function getConversationMessages(req: Request, res: Response) {
   try {
     const userId = req.userContext?.userId || 'default_user';
-    const { conversationId } = req.params;
+    const conversationId = String(req.params.conversationId);
 
     const conversation = await mongoConversationRepository.getConversation(conversationId, userId);
     if (!conversation) {

@@ -4,6 +4,7 @@ import { JOBS, QUEUES } from './constants.queue';
 
 export interface ChatJobData {
   sessionId: string;
+  conversationId?: string;
   question: string;
   llmProvider: string;
   vectorStore: string;

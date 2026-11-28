@@ -154,6 +154,7 @@ export class RAGService {
       vectorStore?: string;
       topK?: number;
       userContext?: UserContext;
+      history?: { role: string; content: string }[];
       onCitations: (citations: Citation[]) => void;
       onToken: (token: string) => void;
     }
@@ -162,12 +163,14 @@ export class RAGService {
     const llmName = options.llmProvider || appConfig.defaults.llmProvider;
     const storeName = options.vectorStore || appConfig.defaults.vectorStore;
 
-    // 1. Check Query Cache
-    const cached = await queryCache.getCached(userId, llmName, storeName, question);
-    if (cached) {
-      options.onCitations(cached.citations);
-      options.onToken(cached.answer);
-      return { fullText: cached.answer, citations: cached.citations };
+    // 1. Check Query Cache (only if no conversation history to preserve turn continuity)
+    if (!options.history || options.history.length === 0) {
+      const cached = await queryCache.getCached(userId, llmName, storeName, question);
+      if (cached) {
+        options.onCitations(cached.citations);
+        options.onToken(cached.answer);
+        return { fullText: cached.answer, citations: cached.citations };
+      }
     }
 
     const llm = getLLMProvider(options.llmProvider);
@@ -176,10 +179,18 @@ export class RAGService {
     const { contextText, citations } = this.formatContext(searchResults);
     options.onCitations(citations);
 
-    const fullText = await llm.generateStream(question, contextText, options.onToken);
+    const historyBlock =
+      options.history && options.history.length > 0
+        ? `\n\n=== RECENT CONVERSATION HISTORY ===\n` +
+          options.history.map((m) => `${m.role.toUpperCase()}: ${m.content}`).join('\n') +
+          `\n===================================\n`
+        : '';
 
-    // Save to Cache if output was generated
-    if (fullText && fullText.trim()) {
+    const combinedContext = historyBlock ? `${contextText}${historyBlock}` : contextText;
+    const fullText = await llm.generateStream(question, combinedContext, options.onToken);
+
+    // Save to Cache if output was generated and not a conversational multi-turn
+    if (fullText && fullText.trim() && (!options.history || options.history.length === 0)) {
       await queryCache.setCached(userId, llmName, storeName, question, {
         answer: fullText,
         citations,

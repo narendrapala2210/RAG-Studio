@@ -10,6 +10,11 @@ import {
   searchChunks,
   streamChat,
   uploadDocument,
+  createConversation,
+  listConversations,
+  getConversation,
+  deleteConversation,
+  getConversationMessages,
 } from '../controllers';
 import { authContextMiddleware, createRateLimiter } from '../middleware';
 import authRouter from './auth.routes';
@@ -77,6 +82,13 @@ router.get('/jobs/:jobId', getJobStatus);
 // Query endpoints
 router.post('/query/search', queryLimiter, searchChunks);
 router.post('/query/chat', queryLimiter, streamChat);
+
+// Conversation endpoints
+router.post('/conversations', createConversation);
+router.get('/conversations', listConversations);
+router.get('/conversations/:conversationId', getConversation);
+router.delete('/conversations/:conversationId', deleteConversation);
+router.get('/conversations/:conversationId/messages', getConversationMessages);
 
 // Health & System Status
 router.get('/status', getSystemStatus);

@@ -6,6 +6,7 @@ import { queryCache } from '../services/cache';
 import { getProviderStatuses } from '../services/providers';
 import { ragService } from '../services/rag';
 import { getVectorStoreStatuses } from '../services/vectorstore';
+import { mongoConversationRepository } from '../infrastructure';
 
 export async function searchChunks(req: Request, res: Response) {
   try {
@@ -37,7 +38,7 @@ export async function searchChunks(req: Request, res: Response) {
 }
 
 export async function streamChat(req: Request, res: Response) {
-  const { question, llmProvider, vectorStore, topK } = req.body;
+  const { question, llmProvider, vectorStore, topK, conversationId } = req.body;
 
   if (!question || typeof question !== 'string') {
     return res.status(400).json({ error: 'A question string is required' });
@@ -46,6 +47,35 @@ export async function streamChat(req: Request, res: Response) {
   const userContext = req.userContext || { userId: 'default_user' };
   const targetLLM = llmProvider || appConfig.defaults.llmProvider || 'ollama';
   const targetStore = vectorStore || appConfig.defaults.vectorStore || 'qdrant';
+
+  let activeConvId = conversationId;
+  let history: { role: string; content: string }[] = [];
+
+  if (activeConvId) {
+    try {
+      let conv = await mongoConversationRepository.getConversation(activeConvId, userContext.userId);
+      if (!conv) {
+        conv = await mongoConversationRepository.createConversation({
+          userId: userContext.userId,
+          title: question.slice(0, 50),
+          llmProvider: targetLLM,
+          vectorStore: targetStore,
+        });
+        activeConvId = conv.conversationId;
+      }
+      const prevMsgs = await mongoConversationRepository.getMessages(activeConvId, userContext.userId, 6);
+      history = prevMsgs.map((m: any) => ({ role: m.role, content: m.content }));
+
+      await mongoConversationRepository.addMessage({
+        conversationId: activeConvId,
+        userId: userContext.userId,
+        role: 'user',
+        content: question,
+      });
+    } catch (convErr) {
+      console.warn('[Conversation History Error]:', convErr);
+    }
+  }
 
   // Set SSE Headers
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -57,28 +87,31 @@ export async function streamChat(req: Request, res: Response) {
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   };
 
-  // 1. Fast Cache Check (<50ms latency)
-  const startTime = Date.now();
-  try {
-    const cached = await queryCache.getCached(userContext.userId, targetLLM, targetStore, question);
-    if (cached) {
-      const latencyMs = Date.now() - startTime;
-      sendEvent('init', {
-        cached: true,
-        latencyMs,
-        userId: userContext.userId,
-        question,
-        timestamp: new Date().toISOString(),
-      });
-      sendEvent('cache_hit', { latencyMs, userId: userContext.userId });
-      sendEvent('citations', { citations: cached.citations });
-      sendEvent('delta', { token: cached.answer });
-      sendEvent('done', { completed: true, cached: true });
-      res.end();
-      return;
+  // 1. Fast Cache Check (<50ms latency) - only when not a conversational multi-turn
+  if (history.length === 0) {
+    const startTime = Date.now();
+    try {
+      const cached = await queryCache.getCached(userContext.userId, targetLLM, targetStore, question);
+      if (cached) {
+        const latencyMs = Date.now() - startTime;
+        sendEvent('init', {
+          cached: true,
+          latencyMs,
+          userId: userContext.userId,
+          conversationId: activeConvId,
+          question,
+          timestamp: new Date().toISOString(),
+        });
+        sendEvent('cache_hit', { latencyMs, userId: userContext.userId });
+        sendEvent('citations', { citations: cached.citations });
+        sendEvent('delta', { token: cached.answer });
+        sendEvent('done', { completed: true, cached: true, conversationId: activeConvId });
+        res.end();
+        return;
+      }
+    } catch (err) {
+      console.warn('[Cache Check Error]:', err);
     }
-  } catch (err) {
-    console.warn('[Cache Check Error]:', err);
   }
 
   const redisHealth = await checkRedisHealth();
@@ -104,6 +137,7 @@ export async function streamChat(req: Request, res: Response) {
 
     sendEvent('init', {
       sessionId,
+      conversationId: activeConvId,
       queued: true,
       userId: userContext.userId,
       llmProvider: targetLLM,
@@ -134,6 +168,7 @@ export async function streamChat(req: Request, res: Response) {
     try {
       await addChatJob({
         sessionId,
+        conversationId: activeConvId,
         question,
         llmProvider: targetLLM,
         vectorStore: targetStore,
@@ -150,6 +185,7 @@ export async function streamChat(req: Request, res: Response) {
     // Direct Fallback Path if Redis is offline
     sendEvent('init', {
       queued: false,
+      conversationId: activeConvId,
       userId: userContext.userId,
       llmProvider: targetLLM,
       vectorStore: targetStore,
@@ -157,21 +193,41 @@ export async function streamChat(req: Request, res: Response) {
       timestamp: new Date().toISOString(),
     });
 
+    let assistantText = '';
+    let finalCitations: any[] = [];
+
     try {
       await ragService.streamAnswer(question, {
         llmProvider: targetLLM,
         vectorStore: targetStore,
         topK: topK ? Number(topK) : 4,
         userContext,
+        history,
         onCitations: (citations) => {
+          finalCitations = citations;
           sendEvent('citations', { citations });
         },
         onToken: (token) => {
+          assistantText += token;
           sendEvent('delta', { token });
         },
       });
 
-      sendEvent('done', { completed: true });
+      if (activeConvId && assistantText) {
+        try {
+          await mongoConversationRepository.addMessage({
+            conversationId: activeConvId,
+            userId: userContext.userId,
+            role: 'assistant',
+            content: assistantText,
+            citations: finalCitations,
+          });
+        } catch (msgErr) {
+          console.warn('[Conversation Save Error]:', msgErr);
+        }
+      }
+
+      sendEvent('done', { completed: true, conversationId: activeConvId });
       res.end();
     } catch (err: any) {
       console.error('Error in direct streamChat fallback:', err);
