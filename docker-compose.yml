@@ -47,6 +47,9 @@ services:
     container_name: rag_api
     ports:
       - "3000:3000"
+    env_file:
+      - path: .env
+        required: false
     environment:
       - PORT=3000
       - NODE_ENV=production
@@ -58,6 +61,11 @@ services:
       - EMBEDDING_PROVIDER=gemini
       - LLM_PROVIDER=gemini
       - CORS_ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - COHERE_API_KEY=${COHERE_API_KEY:-}
+      - JWT_SECRET=${JWT_SECRET:-}
+      - BULL_BOARD_PASSWORD=${BULL_BOARD_PASSWORD:-}
     depends_on:
       mongodb:
         condition: service_healthy
@@ -75,6 +83,9 @@ services:
       dockerfile: Dockerfile
     container_name: rag_worker
     command: ["node", "dist/workers.js"]
+    env_file:
+      - path: .env
+        required: false
     environment:
       - NODE_ENV=production
       - MONGODB_URI=mongodb://mongodb:27017/rag_enterprise
@@ -84,6 +95,10 @@ services:
       - VECTOR_STORE=qdrant
       - EMBEDDING_PROVIDER=gemini
       - LLM_PROVIDER=gemini
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - COHERE_API_KEY=${COHERE_API_KEY:-}
+      - JWT_SECRET=${JWT_SECRET:-}
     depends_on:
       mongodb:
         condition: service_healthy
