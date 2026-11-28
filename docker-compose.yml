@@ -1,4 +1,13 @@
 services:
+  mongodb:
+    image: mongo:7.0
+    container_name: mongodb_rag
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_storage:/data/db
+    restart: unless-stopped
+
   qdrant:
     image: qdrant/qdrant:latest
     container_name: qdrant_rag
@@ -22,6 +31,8 @@ services:
     command: redis-server --appendonly yes
 
 volumes:
+  mongo_storage:
+    driver: local
   qdrant_storage:
     driver: local
   redis_storage:
