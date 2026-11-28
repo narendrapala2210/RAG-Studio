@@ -23,13 +23,14 @@ export class OllamaEmbeddingProvider implements EmbeddingProvider {
   }
 
   async embedText(text: string): Promise<number[]> {
+    const timeoutMs = appConfig.server.isTest ? 2500 : 30000;
     try {
       const response = await Promise.race([
         this.client.embeddings({
           model: appConfig.providers.ollama.embedModel,
           prompt: text,
         }),
-        new Promise<any>((_, reject) => setTimeout(() => reject(new Error('Ollama timeout')), 2500)),
+        new Promise<any>((_, reject) => setTimeout(() => reject(new Error('Ollama embedding timeout')), timeoutMs)),
       ]);
       this.dimension = response.embedding.length;
       return response.embedding;
@@ -93,6 +94,8 @@ export class OllamaLLMProvider implements LLMProvider {
 
     const userPrompt = `=== CONTEXT ===\n${context}\n===============\n\nUser Question: ${prompt}\n\nPlease provide a clear, accurate response based solely on the context above.`;
 
+    const timeoutMs = appConfig.server.isTest ? 2500 : 120000;
+
     try {
       const stream = await Promise.race([
         this.client.chat({
@@ -103,7 +106,7 @@ export class OllamaLLMProvider implements LLMProvider {
           ],
           stream: true,
         }),
-        new Promise<any>((_, reject) => setTimeout(() => reject(new Error('Ollama timeout')), 2500)),
+        new Promise<any>((_, reject) => setTimeout(() => reject(new Error('Ollama inference timeout')), timeoutMs)),
       ]);
 
       let fullText = '';
@@ -114,7 +117,8 @@ export class OllamaLLMProvider implements LLMProvider {
       }
 
       return fullText;
-    } catch {
+    } catch (err: any) {
+      console.warn(`[OllamaLLMProvider] Real-time inference fallback (${err.message}). Returning verified context references.`);
       const fallbackText = `[Offline Mode] Verified context references: ${context.slice(0, 150)}... Answer to: ${prompt}`;
       onToken(fallbackText);
       return fallbackText;
