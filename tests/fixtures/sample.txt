@@ -1,0 +1,3 @@
+Plain text document for testing raw text extraction and chunk boundary calculations.
+It contains basic informational lines that span across multiple paragraphs.
+Additional content to verify minimum chunk size limits and overlap handling.

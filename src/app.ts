@@ -3,6 +3,7 @@ import express, { Express, NextFunction, Request, Response } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appConfig } from './config';
+import { logger } from './core';
 import { apiRouter } from './routes';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -43,11 +44,11 @@ export function createApp(): Express {
   app.use('/api', apiRouter);
 
   // Client-side routing fallback (SPA index.html)
-  app.get('*', (req: Request, res: Response, next: NextFunction) => {
-    if (req.path.startsWith('/api') || req.path.startsWith('/admin')) {
-      return next();
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.method === 'GET' && !req.path.startsWith('/api') && !req.path.startsWith('/admin')) {
+      return res.sendFile(path.join(publicPath, 'index.html'));
     }
-    res.sendFile(path.join(publicPath, 'index.html'));
+    next();
   });
 
   // 404 handler for unmatched API routes
@@ -65,7 +66,7 @@ export function createApp(): Express {
     const statusCode = err.status || err.statusCode || 500;
     const isProduction = appConfig.server.isProduction;
 
-    console.error('[App:Error]', err);
+    logger.error({ err, path: _req.path, method: _req.method }, '[App:Error] Request failed');
 
     res.status(statusCode).json({
       success: false,

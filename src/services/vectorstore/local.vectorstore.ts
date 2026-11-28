@@ -66,8 +66,8 @@ export class LocalVectorStore implements VectorStore {
     for (const chunk of this.chunks) {
       if (!chunk.vector || chunk.vector.length === 0) continue;
 
-      // User isolation filter
-      if (filter?.userId && chunk.userId && chunk.userId !== filter.userId) {
+      // Strict User isolation filter
+      if (filter?.userId && (chunk.userId || 'default_user') !== filter.userId) {
         continue;
       }
 
@@ -83,7 +83,7 @@ export class LocalVectorStore implements VectorStore {
     await this.init(0);
     const map = new Map<string, { filename: string; userId: string; chunkCount: number; totalChars: number }>();
     for (const chunk of this.chunks) {
-      if (filter?.userId && chunk.userId && chunk.userId !== filter.userId) {
+      if (filter?.userId && (chunk.userId || 'default_user') !== filter.userId) {
         continue;
       }
 
@@ -115,6 +115,14 @@ export class LocalVectorStore implements VectorStore {
       return false;
     });
     await this.save();
+  }
+
+  async count(filter?: SearchFilter): Promise<number> {
+    await this.init(0);
+    if (!filter?.userId) {
+      return this.chunks.length;
+    }
+    return this.chunks.filter((c) => (c.userId || 'default_user') === filter.userId).length;
   }
 
   async checkHealth(): Promise<{ ok: boolean; message?: string }> {

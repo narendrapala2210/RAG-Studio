@@ -71,7 +71,7 @@ export class UserStore {
       id: `usr_${crypto.randomUUID().slice(0, 8)}`,
       username: normalizedUsername,
       email: normalizedEmail,
-      displayName: data.displayName.trim() || data.username,
+      displayName: data.displayName ? data.displayName.trim() : data.username,
       passwordHash: data.passwordHash,
       salt: data.salt,
       createdAt: now,

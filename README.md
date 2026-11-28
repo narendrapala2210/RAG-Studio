@@ -1,4 +1,4 @@
-# ⚡ Multi-Provider RAG Demo Studio
+# ⚡ Multi-Provider RAG Studio
 
 A modular, production-ready Retrieval-Augmented Generation (RAG) system built with **Node.js, Express, and TypeScript**.
 
