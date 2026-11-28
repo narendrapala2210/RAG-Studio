@@ -2,7 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { env, checkRedisHealth } from './config/index.js';
+import { appConfig, checkRedisHealth } from './config/index.js';
 import { createBullBoardDashboard } from './dashboard/index.js';
 import { apiRouter } from './routes/index.js';
 import { startWorkers } from './workers/index.js';
@@ -40,13 +40,13 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
   });
 });
 
-const PORT = env.PORT || 3000;
+const PORT = appConfig.server.port || 3000;
 
 app.listen(PORT, async () => {
   console.log(`=======================================================`);
   console.log(` 🚀 Scalable RAG Server running on http://localhost:${PORT}`);
-  console.log(` 📚 Default LLM: ${env.DEFAULT_LLM_PROVIDER}`);
-  console.log(` 🗄️  Default Vector Store: ${env.DEFAULT_VECTOR_STORE}`);
+  console.log(` 📚 Default LLM: ${appConfig.defaults.llmProvider}`);
+  console.log(` 🗄️  Default Vector Store: ${appConfig.defaults.vectorStore}`);
   console.log(` 💡 Interactive UI: http://localhost:${PORT}`);
 
   // Check Redis status for BullMQ queues

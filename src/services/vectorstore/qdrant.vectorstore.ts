@@ -1,5 +1,5 @@
 import { QdrantClient } from '@qdrant/js-client-rest';
-import { env } from '../../config/index.js';
+import { appConfig } from '../../config/index.js';
 import { DocumentChunk, SearchFilter, SearchResult } from '../../types/index.js';
 import { DocumentSummary, VectorStore } from './types.vectorstore.js';
 
@@ -10,10 +10,10 @@ export class QdrantVectorStore implements VectorStore {
   private initialized = false;
 
   constructor() {
-    this.collectionName = env.QDRANT_COLLECTION;
+    this.collectionName = appConfig.vectorStore.qdrant.collection;
     this.client = new QdrantClient({
-      url: env.QDRANT_URL,
-      apiKey: env.QDRANT_API_KEY && env.QDRANT_API_KEY.trim() !== '' ? env.QDRANT_API_KEY : undefined,
+      url: appConfig.vectorStore.qdrant.url,
+      apiKey: appConfig.vectorStore.qdrant.apiKey && appConfig.vectorStore.qdrant.apiKey.trim() !== '' ? appConfig.vectorStore.qdrant.apiKey : undefined,
       checkCompatibility: false,
     });
   }
@@ -173,12 +173,12 @@ export class QdrantVectorStore implements VectorStore {
       const collections = await this.client.getCollections();
       return {
         ok: true,
-        message: `Connected to Qdrant at ${env.QDRANT_URL} (${collections.collections.length} collections)`,
+        message: `Connected to Qdrant at ${appConfig.vectorStore.qdrant.url} (${collections.collections.length} collections)`,
       };
     } catch (err: any) {
       return {
         ok: false,
-        message: `Qdrant not reachable at ${env.QDRANT_URL}. Ensure Qdrant is running or use Local store.`,
+        message: `Qdrant not reachable at ${appConfig.vectorStore.qdrant.url}. Ensure Qdrant is running or use Local store.`,
       };
     }
   }

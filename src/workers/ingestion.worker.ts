@@ -1,7 +1,7 @@
 import { Job, Worker } from 'bullmq';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
-import { env, redisOptions } from '../config/index.js';
+import { appConfig, redisOptions } from '../config/index.js';
 import { IngestionJobData } from '../queues/ingestion.queue.js';
 import { QUEUES } from '../queues/index.js';
 import { chunkText, extractTextFromFile } from '../services/ingestion/index.js';
@@ -38,12 +38,12 @@ export function createIngestionWorker(): Worker<IngestionJobData, IngestionResul
         await job.updateProgress({
           stage: 'chunking',
           percent: 35,
-          message: `Chunking text into segments (size: ${env.CHUNK_SIZE}, overlap: ${env.CHUNK_OVERLAP})...`,
+          message: `Chunking text into segments (size: ${appConfig.ingestion.chunkSize}, overlap: ${appConfig.ingestion.chunkOverlap})...`,
         });
 
         const chunks: DocumentChunk[] = chunkText(extracted.text, documentId, originalFilename, {
-          chunkSize: env.CHUNK_SIZE,
-          chunkOverlap: env.CHUNK_OVERLAP,
+          chunkSize: appConfig.ingestion.chunkSize,
+          chunkOverlap: appConfig.ingestion.chunkOverlap,
           userId,
         });
 
@@ -119,7 +119,7 @@ export function createIngestionWorker(): Worker<IngestionJobData, IngestionResul
     },
     {
       connection: redisOptions,
-      concurrency: env.QUEUE_INGESTION_CONCURRENCY,
+      concurrency: appConfig.queues.ingestionConcurrency,
     }
   );
 

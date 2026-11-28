@@ -1,12 +1,12 @@
 import type { ConnectionOptions } from 'bullmq';
 import { Redis } from 'ioredis';
 import net from 'node:net';
-import { env } from './env.config.js';
+import { appConfig } from './app.config.js';
 
 export const redisOptions: ConnectionOptions = {
-  host: env.REDIS_HOST,
-  port: env.REDIS_PORT,
-  password: env.REDIS_PASSWORD || undefined,
+  host: appConfig.redis.host,
+  port: appConfig.redis.port,
+  password: appConfig.redis.password,
   maxRetriesPerRequest: null,
   enableReadyCheck: false,
 };
@@ -39,14 +39,14 @@ export async function checkRedisHealth(): Promise<{ ok: boolean; message?: strin
 
     socket.on('connect', () => {
       socket.destroy();
-      resolve({ ok: true, message: `Connected to Redis at ${env.REDIS_HOST}:${env.REDIS_PORT}` });
+      resolve({ ok: true, message: `Connected to Redis at ${appConfig.redis.host}:${appConfig.redis.port}` });
     });
 
     socket.on('timeout', () => {
       socket.destroy();
       resolve({
         ok: false,
-        message: `Redis connection timed out at ${env.REDIS_HOST}:${env.REDIS_PORT}.`,
+        message: `Redis connection timed out at ${appConfig.redis.host}:${appConfig.redis.port}.`,
       });
     });
 
@@ -54,10 +54,10 @@ export async function checkRedisHealth(): Promise<{ ok: boolean; message?: strin
       socket.destroy();
       resolve({
         ok: false,
-        message: `Redis not reachable at ${env.REDIS_HOST}:${env.REDIS_PORT}. (Run 'npm run redis:up')`,
+        message: `Redis not reachable at ${appConfig.redis.host}:${appConfig.redis.port}. (Run 'npm run redis:up')`,
       });
     });
 
-    socket.connect(env.REDIS_PORT, env.REDIS_HOST);
+    socket.connect(appConfig.redis.port, appConfig.redis.host);
   });
 }

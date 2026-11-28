@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { env } from '../../config/index.js';
+import { appConfig } from '../../config/index.js';
 
 export interface JWTPayload {
   userId: string;
@@ -13,7 +13,7 @@ export class CryptoService {
   private secret: string;
 
   constructor() {
-    this.secret = env.JWT_SECRET;
+    this.secret = appConfig.auth.jwtSecret;
   }
 
   /**
@@ -49,7 +49,7 @@ export class CryptoService {
    */
   signToken(payload: Omit<JWTPayload, 'iat' | 'exp'>, expiresInSeconds?: number): string {
     const now = Math.floor(Date.now() / 1000);
-    const exp = now + (expiresInSeconds || env.JWT_EXPIRES_IN_SECONDS);
+    const exp = now + (expiresInSeconds || appConfig.auth.jwtExpiresInSeconds);
 
     const fullPayload: JWTPayload = {
       ...payload,

@@ -6,7 +6,7 @@ dotenv.config();
 const envSchema = z.object({
   PORT: z.coerce.number().default(3000),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  
+
   // Defaults
   DEFAULT_LLM_PROVIDER: z.enum(['gemini', 'ollama']).default('ollama'),
   DEFAULT_VECTOR_STORE: z.enum(['local', 'qdrant']).default('local'),
@@ -50,4 +50,73 @@ if (!parsed.success) {
   process.exit(1);
 }
 
-export const env = parsed.data;
+const raw = parsed.data;
+
+/**
+ * Structured, nested application configuration object
+ */
+export const appConfig = {
+  server: {
+    port: raw.PORT,
+    nodeEnv: raw.NODE_ENV,
+    isProduction: raw.NODE_ENV === 'production',
+    isDevelopment: raw.NODE_ENV === 'development',
+    isTest: raw.NODE_ENV === 'test',
+  },
+
+  defaults: {
+    llmProvider: raw.DEFAULT_LLM_PROVIDER,
+    vectorStore: raw.DEFAULT_VECTOR_STORE,
+  },
+
+  providers: {
+    gemini: {
+      apiKey: raw.GEMINI_API_KEY,
+      chatModel: raw.GEMINI_CHAT_MODEL,
+      embedModel: raw.GEMINI_EMBED_MODEL,
+    },
+    ollama: {
+      baseUrl: raw.OLLAMA_BASE_URL,
+      chatModel: raw.OLLAMA_CHAT_MODEL,
+      embedModel: raw.OLLAMA_EMBED_MODEL,
+    },
+  },
+
+  vectorStore: {
+    qdrant: {
+      url: raw.QDRANT_URL,
+      apiKey: raw.QDRANT_API_KEY,
+      collection: raw.QDRANT_COLLECTION,
+    },
+  },
+
+  redis: {
+    host: raw.REDIS_HOST,
+    port: raw.REDIS_PORT,
+    password: raw.REDIS_PASSWORD || undefined,
+  },
+
+  queues: {
+    ingestionConcurrency: raw.QUEUE_INGESTION_CONCURRENCY,
+    chatConcurrency: raw.QUEUE_CHAT_CONCURRENCY,
+  },
+
+  ingestion: {
+    chunkSize: raw.CHUNK_SIZE,
+    chunkOverlap: raw.CHUNK_OVERLAP,
+  },
+
+  auth: {
+    jwtSecret: raw.JWT_SECRET,
+    jwtExpiresInSeconds: raw.JWT_EXPIRES_IN_SECONDS,
+    requireAuth: raw.REQUIRE_AUTH,
+  },
+} as const;
+
+export type AppConfig = typeof appConfig;
+
+// Export aliases
+export const config = appConfig;
+export const env = raw;
+
+export default appConfig;

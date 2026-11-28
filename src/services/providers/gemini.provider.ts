@@ -1,5 +1,5 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { env } from '../../config/index.js';
+import { appConfig } from '../../config/index.js';
 import { EmbeddingProvider, LLMProvider } from './types.provider.js';
 
 export class GeminiEmbeddingProvider implements EmbeddingProvider {
@@ -8,15 +8,15 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
   private ai: GoogleGenerativeAI | null = null;
 
   constructor() {
-    if (env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim() !== '') {
-      this.ai = new GoogleGenerativeAI(env.GEMINI_API_KEY);
+    if (appConfig.providers.gemini.apiKey && appConfig.providers.gemini.apiKey.trim() !== '') {
+      this.ai = new GoogleGenerativeAI(appConfig.providers.gemini.apiKey);
     }
   }
 
   private getClient(): GoogleGenerativeAI {
     if (!this.ai) {
-      if (env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim() !== '') {
-        this.ai = new GoogleGenerativeAI(env.GEMINI_API_KEY);
+      if (appConfig.providers.gemini.apiKey && appConfig.providers.gemini.apiKey.trim() !== '') {
+        this.ai = new GoogleGenerativeAI(appConfig.providers.gemini.apiKey);
       } else {
         throw new Error('GEMINI_API_KEY is missing. Please set it in your .env file.');
       }
@@ -26,14 +26,14 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
 
   async embedText(text: string): Promise<number[]> {
     const ai = this.getClient();
-    const model = ai.getGenerativeModel({ model: env.GEMINI_EMBED_MODEL });
+    const model = ai.getGenerativeModel({ model: appConfig.providers.gemini.embedModel });
     const result = await model.embedContent(text);
     return result.embedding.values;
   }
 
   async embedBatch(texts: string[]): Promise<number[][]> {
     const ai = this.getClient();
-    const model = ai.getGenerativeModel({ model: env.GEMINI_EMBED_MODEL });
+    const model = ai.getGenerativeModel({ model: appConfig.providers.gemini.embedModel });
     
     // Batch in groups of 10 to avoid API rate limits
     const results: number[][] = [];
@@ -50,12 +50,12 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
   }
 
   async checkHealth(): Promise<{ ok: boolean; message?: string }> {
-    if (!env.GEMINI_API_KEY || env.GEMINI_API_KEY.trim() === '') {
+    if (!appConfig.providers.gemini.apiKey || appConfig.providers.gemini.apiKey.trim() === '') {
       return { ok: false, message: 'GEMINI_API_KEY is not configured in .env' };
     }
     try {
       await this.embedText('test');
-      return { ok: true, message: `Connected to Gemini (${env.GEMINI_EMBED_MODEL})` };
+      return { ok: true, message: `Connected to Gemini (${appConfig.providers.gemini.embedModel})` };
     } catch (err: any) {
       return { ok: false, message: err.message || 'Failed to connect to Gemini API' };
     }
@@ -64,19 +64,19 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
 
 export class GeminiLLMProvider implements LLMProvider {
   name = 'gemini';
-  model = env.GEMINI_CHAT_MODEL;
+  model = appConfig.providers.gemini.chatModel;
   private ai: GoogleGenerativeAI | null = null;
 
   constructor() {
-    if (env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim() !== '') {
-      this.ai = new GoogleGenerativeAI(env.GEMINI_API_KEY);
+    if (appConfig.providers.gemini.apiKey && appConfig.providers.gemini.apiKey.trim() !== '') {
+      this.ai = new GoogleGenerativeAI(appConfig.providers.gemini.apiKey);
     }
   }
 
   private getClient(): GoogleGenerativeAI {
     if (!this.ai) {
-      if (env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim() !== '') {
-        this.ai = new GoogleGenerativeAI(env.GEMINI_API_KEY);
+      if (appConfig.providers.gemini.apiKey && appConfig.providers.gemini.apiKey.trim() !== '') {
+        this.ai = new GoogleGenerativeAI(appConfig.providers.gemini.apiKey);
       } else {
         throw new Error('GEMINI_API_KEY is missing. Please set it in your .env file.');
       }
@@ -112,7 +112,7 @@ export class GeminiLLMProvider implements LLMProvider {
   }
 
   async checkHealth(): Promise<{ ok: boolean; message?: string }> {
-    if (!env.GEMINI_API_KEY || env.GEMINI_API_KEY.trim() === '') {
+    if (!appConfig.providers.gemini.apiKey || appConfig.providers.gemini.apiKey.trim() === '') {
       return { ok: false, message: 'GEMINI_API_KEY is not configured in .env' };
     }
     return { ok: true, message: `Gemini configured with ${this.model}` };

@@ -1,5 +1,5 @@
 import { Ollama } from 'ollama';
-import { env } from '../../config/index.js';
+import { appConfig } from '../../config/index.js';
 import { EmbeddingProvider, LLMProvider } from './types.provider.js';
 
 export class OllamaEmbeddingProvider implements EmbeddingProvider {
@@ -8,12 +8,12 @@ export class OllamaEmbeddingProvider implements EmbeddingProvider {
   private client: Ollama;
 
   constructor() {
-    this.client = new Ollama({ host: env.OLLAMA_BASE_URL });
+    this.client = new Ollama({ host: appConfig.providers.ollama.baseUrl });
   }
 
   async embedText(text: string): Promise<number[]> {
     const response = await this.client.embeddings({
-      model: env.OLLAMA_EMBED_MODEL,
+      model: appConfig.providers.ollama.embedModel,
       prompt: text,
     });
     this.dimension = response.embedding.length;
@@ -33,22 +33,22 @@ export class OllamaEmbeddingProvider implements EmbeddingProvider {
     try {
       const models = await this.client.list();
       const hasEmbed = models.models.some((m) =>
-        m.name.includes(env.OLLAMA_EMBED_MODEL)
+        m.name.includes(appConfig.providers.ollama.embedModel)
       );
       if (!hasEmbed) {
         return {
           ok: false,
-          message: `Ollama is reachable, but embedding model '${env.OLLAMA_EMBED_MODEL}' is not pulled. Run: ollama pull ${env.OLLAMA_EMBED_MODEL}`,
+          message: `Ollama is reachable, but embedding model '${appConfig.providers.ollama.embedModel}' is not pulled. Run: ollama pull ${appConfig.providers.ollama.embedModel}`,
         };
       }
       return {
         ok: true,
-        message: `Connected to Ollama at ${env.OLLAMA_BASE_URL} (${env.OLLAMA_EMBED_MODEL})`,
+        message: `Connected to Ollama at ${appConfig.providers.ollama.baseUrl} (${appConfig.providers.ollama.embedModel})`,
       };
     } catch (err: any) {
       return {
         ok: false,
-        message: `Ollama not reachable at ${env.OLLAMA_BASE_URL}. Ensure Ollama is running.`,
+        message: `Ollama not reachable at ${appConfig.providers.ollama.baseUrl}. Ensure Ollama is running.`,
       };
     }
   }
@@ -56,11 +56,11 @@ export class OllamaEmbeddingProvider implements EmbeddingProvider {
 
 export class OllamaLLMProvider implements LLMProvider {
   name = 'ollama';
-  model = env.OLLAMA_CHAT_MODEL;
+  model = appConfig.providers.ollama.chatModel;
   private client: Ollama;
 
   constructor() {
-    this.client = new Ollama({ host: env.OLLAMA_BASE_URL });
+    this.client = new Ollama({ host: appConfig.providers.ollama.baseUrl });
   }
 
   async generateStream(
@@ -110,7 +110,7 @@ export class OllamaLLMProvider implements LLMProvider {
     } catch (err: any) {
       return {
         ok: false,
-        message: `Ollama not reachable at ${env.OLLAMA_BASE_URL}`,
+        message: `Ollama not reachable at ${appConfig.providers.ollama.baseUrl}`,
       };
     }
   }

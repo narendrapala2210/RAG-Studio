@@ -1,5 +1,5 @@
 import { Job, Worker } from 'bullmq';
-import { env, createRedisClient, redisOptions } from '../config/index.js';
+import { appConfig, createRedisClient, redisOptions } from '../config/index.js';
 import { ChatJobData } from '../queues/chat.queue.js';
 import { getChatStreamChannel, QUEUES } from '../queues/index.js';
 import { ragService } from '../services/rag/index.js';
@@ -58,7 +58,7 @@ export function createChatWorker(): Worker<ChatJobData> {
     },
     {
       connection: redisOptions,
-      concurrency: env.QUEUE_CHAT_CONCURRENCY,
+      concurrency: appConfig.queues.chatConcurrency,
     }
   );
 

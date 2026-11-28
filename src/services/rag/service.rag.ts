@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
-import { env } from '../../config/index.js';
+import { appConfig } from '../../config/index.js';
 import { Citation, DocumentChunk, IngestionResult, SearchResult, UserContext } from '../../types/index.js';
 import { getEmbeddingProvider, getLLMProvider } from '../providers/index.js';
 import { getVectorStore } from '../vectorstore/index.js';
@@ -29,8 +29,8 @@ export class RAGService {
 
     // 2. Chunk text with user context
     const chunks: DocumentChunk[] = chunkText(extracted.text, documentId, originalFilename, {
-      chunkSize: env.CHUNK_SIZE,
-      chunkOverlap: env.CHUNK_OVERLAP,
+      chunkSize: appConfig.ingestion.chunkSize,
+      chunkOverlap: appConfig.ingestion.chunkOverlap,
       userId,
     });
 
@@ -159,8 +159,8 @@ export class RAGService {
     }
   ): Promise<{ fullText: string; citations: Citation[] }> {
     const userId = options.userContext?.userId || 'default_user';
-    const llmName = options.llmProvider || env.DEFAULT_LLM_PROVIDER;
-    const storeName = options.vectorStore || env.DEFAULT_VECTOR_STORE;
+    const llmName = options.llmProvider || appConfig.defaults.llmProvider;
+    const storeName = options.vectorStore || appConfig.defaults.vectorStore;
 
     // 1. Check Query Cache
     const cached = await queryCache.getCached(userId, llmName, storeName, question);

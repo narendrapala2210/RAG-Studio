@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
-import { env } from '../config/index.js';
+import { appConfig } from '../config/index.js';
 import { cryptoService, JWTPayload } from '../services/auth/index.js';
 import { UserContext } from '../types/index.js';
 
@@ -24,7 +24,7 @@ export function authContextMiddleware(req: Request, res: Response, next: NextFun
     if (payload) {
       verifiedUserId = payload.userId;
       req.authenticatedUser = payload;
-    } else if (env.REQUIRE_AUTH) {
+    } else if (appConfig.auth.requireAuth) {
       return res.status(401).json({ error: 'Invalid or expired authorization token.' });
     }
   }
@@ -36,7 +36,7 @@ export function authContextMiddleware(req: Request, res: Response, next: NextFun
   }
 
   // 3. If auth is strictly required and no valid token was provided
-  if (env.REQUIRE_AUTH) {
+  if (appConfig.auth.requireAuth) {
     return res.status(401).json({ error: 'Authentication required. Please sign in.' });
   }
 
@@ -52,7 +52,7 @@ export function authContextMiddleware(req: Request, res: Response, next: NextFun
 }
 
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
-  if (!req.authenticatedUser && env.REQUIRE_AUTH) {
+  if (!req.authenticatedUser && appConfig.auth.requireAuth) {
     return res.status(401).json({ error: 'Authentication required. Please sign in.' });
   }
   next();

@@ -1,4 +1,4 @@
-import { env } from '../../config/index.js';
+import { appConfig } from '../../config/index.js';
 import { LLMProviderType } from '../../types/index.js';
 import { GeminiEmbeddingProvider, GeminiLLMProvider } from './gemini.provider.js';
 import { OllamaEmbeddingProvider, OllamaLLMProvider } from './ollama.provider.js';
@@ -11,7 +11,7 @@ const ollamaEmbedding = new OllamaEmbeddingProvider();
 const ollamaLLM = new OllamaLLMProvider();
 
 export function getEmbeddingProvider(type?: string): EmbeddingProvider {
-  const selected = (type || env.DEFAULT_LLM_PROVIDER).toLowerCase();
+  const selected = (type || appConfig.defaults.llmProvider).toLowerCase();
   if (selected === 'ollama') {
     return ollamaEmbedding;
   }
@@ -19,7 +19,7 @@ export function getEmbeddingProvider(type?: string): EmbeddingProvider {
 }
 
 export function getLLMProvider(type?: string): LLMProvider {
-  const selected = (type || env.DEFAULT_LLM_PROVIDER).toLowerCase();
+  const selected = (type || appConfig.defaults.llmProvider).toLowerCase();
   if (selected === 'ollama') {
     return ollamaLLM;
   }
@@ -39,15 +39,15 @@ export async function getProviderStatuses() {
     gemini: {
       embeddings: geminiEmbedHealth,
       llm: geminiLLMHealth,
-      chatModel: env.GEMINI_CHAT_MODEL,
-      embedModel: env.GEMINI_EMBED_MODEL,
+      chatModel: appConfig.providers.gemini.chatModel,
+      embedModel: appConfig.providers.gemini.embedModel,
     },
     ollama: {
       embeddings: ollamaEmbedHealth,
       llm: ollamaLLMHealth,
-      chatModel: env.OLLAMA_CHAT_MODEL,
-      embedModel: env.OLLAMA_EMBED_MODEL,
-      baseUrl: env.OLLAMA_BASE_URL,
+      chatModel: appConfig.providers.ollama.chatModel,
+      embedModel: appConfig.providers.ollama.embedModel,
+      baseUrl: appConfig.providers.ollama.baseUrl,
     },
   };
 }
