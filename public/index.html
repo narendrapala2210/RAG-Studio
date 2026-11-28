@@ -78,57 +78,88 @@
 
     <!-- Main Grid -->
     <main class="main-layout">
-      <!-- Left Sidebar: Document Management -->
+      <!-- Left Sidebar: Document Management & Conversation Sessions -->
       <aside class="sidebar">
-        <!-- Upload Card -->
-        <section class="card upload-card">
-          <h2>📄 Ingest Document</h2>
-          <p class="card-desc">Upload PDF, TXT, MD, or JSON to chunk, embed, and index.</p>
+        <!-- Sidebar Navigation Tabs -->
+        <div class="sidebar-tabs">
+          <button id="tabDocs" class="sidebar-tab-btn active" type="button">📚 Documents</button>
+          <button id="tabSessions" class="sidebar-tab-btn" type="button">💬 Chat Sessions</button>
+        </div>
 
-          <div id="dropzone" class="dropzone">
-            <div class="dropzone-content">
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="17 8 12 3 7 8"></polyline>
-                <line x1="12" y1="3" x2="12" y2="15"></line>
-              </svg>
-              <p><strong>Drag & drop file here</strong></p>
-              <span>or click to browse (.pdf, .txt, .md, .json)</span>
-            </div>
-            <input type="file" id="fileInput" accept=".pdf,.txt,.md,.markdown,.json,.csv" hidden />
-          </div>
+        <!-- Tab 1: Documents View -->
+        <div id="docsView" class="sidebar-view">
+          <!-- Upload Card -->
+          <section class="card upload-card">
+            <h2>📄 Ingest Document</h2>
+            <p class="card-desc">Upload PDF, TXT, MD, or JSON to chunk, embed, and index.</p>
 
-          <div id="uploadFeedback" class="upload-feedback hidden">
-            <div class="progress-bar-container">
-              <div id="uploadProgressBar" class="progress-bar-fill"></div>
+            <div id="dropzone" class="dropzone">
+              <div class="dropzone-content">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <p><strong>Drag & drop file here</strong></p>
+                <span>or click to browse (.pdf, .txt, .md, .json)</span>
+              </div>
+              <input type="file" id="fileInput" accept=".pdf,.txt,.md,.markdown,.json,.csv" hidden />
             </div>
-            <div class="feedback-status-row">
-              <div class="spinner"></div>
-              <span id="uploadFeedbackText">Uploading and queueing document...</span>
-            </div>
-          </div>
-        </section>
 
-        <!-- Document Library -->
-        <section class="card library-card">
-          <div class="library-header">
-            <h2>📚 Knowledge Base</h2>
-            <button id="refreshDocsBtn" class="text-btn">Refresh</button>
-          </div>
-          <div id="documentList" class="document-list">
-            <div class="empty-state">No documents indexed in this vector store yet.</div>
-          </div>
-        </section>
+            <div id="uploadFeedback" class="upload-feedback hidden">
+              <div class="progress-bar-container">
+                <div id="uploadProgressBar" class="progress-bar-fill"></div>
+              </div>
+              <div class="feedback-status-row">
+                <div class="spinner"></div>
+                <span id="uploadFeedbackText">Uploading and queueing document...</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Document Library -->
+          <section class="card library-card">
+            <div class="library-header">
+              <h2>📚 Knowledge Base</h2>
+              <button id="refreshDocsBtn" class="text-btn">Refresh</button>
+            </div>
+            <div id="documentList" class="document-list">
+              <div class="empty-state">No documents indexed in this vector store yet.</div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Tab 2: Sessions View -->
+        <div id="sessionsView" class="sidebar-view hidden">
+          <section class="card sessions-card">
+            <div class="sessions-header">
+              <div>
+                <h2>💬 Saved Sessions</h2>
+                <p class="card-desc">Persistent multi-turn conversation memory</p>
+              </div>
+              <button id="newChatBtn" class="new-chat-btn" type="button" title="Start a fresh conversation">+ New</button>
+            </div>
+            <div id="conversationList" class="conversation-list">
+              <div class="empty-state">No saved conversations yet. Start chatting to create one!</div>
+            </div>
+          </section>
+        </div>
       </aside>
 
       <!-- Right Area: Chat & Citations -->
       <section class="chat-section">
         <div class="chat-header">
-          <h2>💬 RAG Query & Chat</h2>
-          <div class="suggestions">
-            <button class="chip" data-query="Summarize the key points in the uploaded documents.">💡 Summarize</button>
-            <button class="chip" data-query="What are the main technical recommendations?">🔍 Recommendations</button>
-            <button class="chip" data-query="Explain the architecture step by step.">📐 Architecture</button>
+          <div class="chat-title-group">
+            <h2 id="currentChatTitle">💬 General Chat</h2>
+            <span id="currentChatBadge" class="session-badge">Active Session</span>
+          </div>
+          <div class="chat-header-actions">
+            <button id="newChatHeaderBtn" class="chip new-chat-chip" title="Start a new dialogue">+ New Chat</button>
+            <div class="suggestions">
+              <button class="chip" data-query="Summarize the key points in the uploaded documents.">💡 Summarize</button>
+              <button class="chip" data-query="What are the main technical recommendations?">🔍 Recommendations</button>
+              <button class="chip" data-query="Explain the architecture step by step.">📐 Architecture</button>
+            </div>
           </div>
         </div>
 

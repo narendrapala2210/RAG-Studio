@@ -4,6 +4,7 @@ let selectedVectorStore = 'local';
 let isStreaming = false;
 let authToken = localStorage.getItem('rag_auth_token') || null;
 let currentUser = null;
+let activeConversationId = null;
 
 // DOM Elements
 const llmSelect = document.getElementById('llmSelect');
@@ -26,6 +27,17 @@ const chatHistory = document.getElementById('chatHistory');
 const chatForm = document.getElementById('chatForm');
 const queryInput = document.getElementById('queryInput');
 const sendBtn = document.getElementById('sendBtn');
+
+// Sessions DOM Elements
+const tabDocs = document.getElementById('tabDocs');
+const tabSessions = document.getElementById('tabSessions');
+const docsView = document.getElementById('docsView');
+const sessionsView = document.getElementById('sessionsView');
+const conversationList = document.getElementById('conversationList');
+const newChatBtn = document.getElementById('newChatBtn');
+const newChatHeaderBtn = document.getElementById('newChatHeaderBtn');
+const currentChatTitle = document.getElementById('currentChatTitle');
+const currentChatBadge = document.getElementById('currentChatBadge');
 
 // Auth DOM Elements
 const openAuthModalBtn = document.getElementById('openAuthModalBtn');
@@ -54,9 +66,11 @@ let authMode = 'login'; // 'login' | 'register'
 window.addEventListener('DOMContentLoaded', async () => {
   setupEventListeners();
   setupAuthEventListeners();
+  setupSessionEventListeners();
   await initAuth();
   checkHealth();
   loadDocuments();
+  loadConversations();
 });
 
 function getUserId() {
@@ -157,7 +171,9 @@ function setupAuthEventListeners() {
       authToken = null;
       currentUser = null;
       updateAuthUI(null);
+      startNewChat();
       loadDocuments();
+      loadConversations();
     });
   }
 
@@ -235,8 +251,10 @@ async function handleAuthSubmit(e) {
     authModal.classList.add('hidden');
     inputPassword.value = '';
 
-    // Reload documents for this authenticated user
+    // Reload documents and sessions for this authenticated user
     loadDocuments();
+    loadConversations();
+    startNewChat();
   } catch (err) {
     authErrorAlert.textContent = err.message;
     authErrorAlert.classList.remove('hidden');
@@ -552,6 +570,7 @@ async function handleChatSubmit(e) {
         vectorStore: selectedVectorStore,
         topK: 4,
         userId,
+        conversationId: activeConversationId || undefined,
       }),
     });
 
@@ -581,7 +600,15 @@ async function handleChatSubmit(e) {
           const eventType = eventMatch[1].trim();
           const eventData = JSON.parse(dataMatch[1].trim());
 
-          if (eventType === 'citations') {
+          if (eventType === 'init') {
+            if (eventData.conversationId && !activeConversationId) {
+              activeConversationId = eventData.conversationId;
+              if (currentChatBadge) {
+                currentChatBadge.textContent = 'Session: ' + activeConversationId.slice(0, 10);
+              }
+              loadConversations();
+            }
+          } else if (eventType === 'citations') {
             if (!citationsRendered && eventData.citations && eventData.citations.length > 0) {
               renderCitations(contentEl, eventData.citations);
               citationsRendered = true;
@@ -602,6 +629,10 @@ async function handleChatSubmit(e) {
             if (thinkingIndicator.parentNode) {
               thinkingIndicator.remove();
             }
+            if (eventData.conversationId && !activeConversationId) {
+              activeConversationId = eventData.conversationId;
+            }
+            loadConversations();
           } else if (eventType === 'error') {
             if (thinkingIndicator.parentNode) {
               thinkingIndicator.remove();
@@ -700,4 +731,198 @@ function formatMarkdown(text) {
   html = html.replace(/\n/g, '<br>');
 
   return html;
+}
+
+function escapeHtml(text) {
+  if (!text) return '';
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// Conversation Sessions Management
+function setupSessionEventListeners() {
+  if (tabDocs) {
+    tabDocs.addEventListener('click', () => {
+      tabDocs.classList.add('active');
+      tabSessions.classList.remove('active');
+      docsView.classList.remove('hidden');
+      sessionsView.classList.add('hidden');
+    });
+  }
+
+  if (tabSessions) {
+    tabSessions.addEventListener('click', () => {
+      tabSessions.classList.add('active');
+      tabDocs.classList.remove('active');
+      sessionsView.classList.remove('hidden');
+      docsView.classList.add('hidden');
+      loadConversations();
+    });
+  }
+
+  if (newChatBtn) {
+    newChatBtn.addEventListener('click', startNewChat);
+  }
+
+  if (newChatHeaderBtn) {
+    newChatHeaderBtn.addEventListener('click', startNewChat);
+  }
+}
+
+async function loadConversations() {
+  if (!conversationList) return;
+  try {
+    const res = await fetch('/api/conversations', {
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.success && Array.isArray(data.conversations)) {
+      renderConversations(data.conversations);
+    }
+  } catch (err) {
+    console.warn('[Sessions] Failed to load conversations:', err);
+  }
+}
+
+function renderConversations(conversations) {
+  if (!conversationList) return;
+  if (conversations.length === 0) {
+    conversationList.innerHTML = `<div class="empty-state">No saved conversations yet. Start chatting to create one!</div>`;
+    return;
+  }
+
+  conversationList.innerHTML = '';
+  conversations.forEach((conv) => {
+    const item = document.createElement('div');
+    item.className = 'conversation-item' + (conv.conversationId === activeConversationId ? ' active' : '');
+    item.dataset.id = conv.conversationId;
+
+    const formattedDate = new Date(conv.updatedAt || conv.createdAt).toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    item.innerHTML = `
+      <div class="conversation-info">
+        <div class="conversation-title" title="${escapeHtml(conv.title)}">💬 ${escapeHtml(conv.title)}</div>
+        <div class="conversation-meta">
+          <span>${conv.llmProvider || 'gemini'}</span>
+          <span>•</span>
+          <span>${formattedDate}</span>
+        </div>
+      </div>
+      <button class="delete-conv-btn" title="Delete conversation">&times;</button>
+    `;
+
+    // Click to select
+    item.addEventListener('click', (e) => {
+      if (e.target.closest('.delete-conv-btn')) return;
+      selectConversation(conv.conversationId);
+    });
+
+    // Delete button
+    const delBtn = item.querySelector('.delete-conv-btn');
+    delBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteConversation(conv.conversationId);
+    });
+
+    conversationList.appendChild(item);
+  });
+}
+
+async function selectConversation(conversationId) {
+  if (isStreaming) return;
+  activeConversationId = conversationId;
+
+  // Update active styling
+  document.querySelectorAll('.conversation-item').forEach((el) => {
+    if (el.dataset.id === conversationId) {
+      el.classList.add('active');
+    } else {
+      el.classList.remove('active');
+    }
+  });
+
+  try {
+    const res = await fetch(`/api/conversations/${conversationId}`, {
+      headers: getAuthHeaders(),
+    });
+    if (!res.ok) throw new Error('Failed to fetch conversation');
+    const data = await res.json();
+    if (data.success && data.conversation) {
+      const conv = data.conversation;
+      if (currentChatTitle) currentChatTitle.textContent = '💬 ' + conv.title;
+      if (currentChatBadge) currentChatBadge.textContent = 'Session: ' + conv.conversationId.slice(0, 10);
+
+      // Re-populate chat history
+      chatHistory.innerHTML = '';
+      if (Array.isArray(data.messages) && data.messages.length > 0) {
+        data.messages.forEach((msg) => {
+          if (msg.role === 'user') {
+            appendMessage('user', msg.content);
+          } else if (msg.role === 'assistant') {
+            const assistantEl = appendMessage('assistant', '');
+            const contentEl = assistantEl.querySelector('.message-content');
+            if (msg.citations && msg.citations.length > 0) {
+              renderCitations(contentEl, msg.citations);
+            }
+            const textContainer = document.createElement('div');
+            textContainer.className = 'answer-text';
+            textContainer.innerHTML = formatMarkdown(msg.content);
+            contentEl.appendChild(textContainer);
+          }
+        });
+        chatHistory.scrollTop = chatHistory.scrollHeight;
+      }
+    }
+  } catch (err) {
+    console.error('[Sessions] Error selecting conversation:', err);
+  }
+}
+
+function startNewChat() {
+  if (isStreaming) return;
+  activeConversationId = null;
+
+  if (currentChatTitle) currentChatTitle.textContent = '💬 General Chat';
+  if (currentChatBadge) currentChatBadge.textContent = 'Active Session';
+
+  document.querySelectorAll('.conversation-item').forEach((el) => el.classList.remove('active'));
+
+  chatHistory.innerHTML = `
+    <div class="message assistant-message">
+      <div class="message-avatar">🤖</div>
+      <div class="message-content">
+        <p>Hello! Welcome to the <strong>RAG Studio</strong>.</p>
+        <p>1. Upload a document using the left panel (or pick an existing indexed document).<br>
+          2. Ask any question in natural language.<br>
+          3. Watch real-time streaming answers with exact source citations and similarity scores!</p>
+      </div>
+    </div>
+  `;
+}
+
+async function deleteConversation(conversationId) {
+  if (!confirm('Are you sure you want to delete this conversation session?')) return;
+  try {
+    const res = await fetch(`/api/conversations/${conversationId}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders(),
+    });
+    if (res.ok) {
+      if (activeConversationId === conversationId) {
+        startNewChat();
+      }
+      await loadConversations();
+    }
+  } catch (err) {
+    console.error('[Sessions] Error deleting conversation:', err);
+  }
 }
