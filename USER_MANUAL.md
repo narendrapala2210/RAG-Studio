@@ -22,11 +22,13 @@
    - [5.5 Screen 5: Bull-Board Queue Monitoring Dashboard (`/admin/queues`)](#55-screen-5-bull-board-queue-monitoring-dashboard-adminqueues)
    - [5.6 Screen 6: Enterprise System Health & Diagnostics](#56-screen-6-enterprise-system-health--diagnostics)
 6. [Document Ingestion Engine Architecture](#6-document-ingestion-engine-architecture)
-7. [Hybrid Retrieval & Real-Time Streaming Chat](#7-hybrid-retrieval--real-time-streaming-chat)
-8. [Multi-Provider & Vector Database Management](#8-multi-provider--vector-database-management)
-9. [Monitoring, Bull-Board & Operations](#9-monitoring-bull-board--operations)
-10. [Testing Pyramid & Quality Assurance](#10-testing-pyramid--quality-assurance)
-11. [Troubleshooting & Frequently Asked Questions](#11-troubleshooting--frequently-asked-questions)
+7. [Hybrid Retrieval, Reranking & Real-Time Streaming Chat](#7-hybrid-retrieval-reranking--real-time-streaming-chat)
+8. [Persistent Chat Sessions & Conversational Memory](#8-persistent-chat-sessions--conversational-memory)
+9. [Multi-Provider & Vector Database Management](#9-multi-provider--vector-database-management)
+10. [Full-Stack Containerization & Docker Operations](#10-full-stack-containerization--docker-operations)
+11. [Monitoring, Bull-Board & Operations](#11-monitoring-bull-board--operations)
+12. [Testing Pyramid & Quality Assurance](#12-testing-pyramid--quality-assurance)
+13. [Troubleshooting & Frequently Asked Questions](#13-troubleshooting--frequently-asked-questions)
 
 ---
 
@@ -297,26 +299,56 @@ The platform features an intuitive, single-page web studio (`public/index.html`)
 
 ---
 
-## 7. Hybrid Retrieval & Real-Time Streaming Chat
+## 7. Hybrid Retrieval, Reranking & Real-Time Streaming Chat
 
 ### 7.1 Hybrid Search (Dense + Sparse with RRF)
 Pure vector search can struggle with exact acronyms, IDs, or model numbers; pure keyword search struggles with conceptual semantics. The platform uses **Hybrid Search**:
 1. **Dense Semantic Search**: Calculates cosine similarity against Qdrant vector space.
 2. **Sparse Lexical Search**: Calculates BM25 frequency-inverse document frequency over user chunks.
-3. **Reciprocal Rank Fusion (RRF)**: Merges the ranked candidate lists using:
+3. **Reciprocal Rank Fusion (RRF)**: Merges the ranked candidate lists into a high-recall candidate pool (16 chunks) using:
    $$RRF\_Score(d) = \sum_{m \in M} \frac{1}{60 + rank_m(d)}$$
-   The fused list is sorted by rank score, delivering optimal precision.
 
-### 7.2 Real-Time SSE Token Streaming
+### 7.2 Two-Stage Precision Reranking
+To guarantee that the most relevant chunks are fed into the LLM context without hallucination:
+- **Stage 1 (Candidate Retrieval)**: 16 candidate chunks retrieved via Dense + Sparse RRF.
+- **Stage 2 (Cross-Encoder Reranking)**: The `RerankerService` computes fine-grained token-level cross-interaction scores between the user query and each candidate chunk:
+  - Exact phrase matching boost ($1.0$ bonus)
+  - Query token coverage ($35\%$ weight)
+  - Contiguous bigram semantic co-occurrence ($20\%$ weight)
+  - Positional early-mention density ($10\%$ weight)
+  - Normalized stage 1 blend ($35\%$ weight)
+  - Seamless fallback to **Cohere Rerank API** (`rerank-v3.5`) when `COHERE_API_KEY` is provided.
+
+### 7.3 Real-Time SSE Token Streaming
 Clients initiate streaming via `POST /api/query/chat`:
-- `event: init`: Returns question metadata and cache status.
+- `event: init`: Returns question metadata, active conversation ID, and cache status.
 - `event: citations`: Sends array of verified document source excerpts with similarity percentages.
 - `event: delta`: Streams generated tokens sequentially for a real-time typewriter experience.
-- `event: done`: Emits final execution statistics (tokens generated, latency in ms).
+- `event: done`: Emits final execution statistics (completion, conversationId).
 
 ---
 
-## 8. Multi-Provider & Vector Database Management
+## 8. Persistent Chat Sessions & Conversational Memory
+
+### 8.1 Multi-Turn Memory Architecture
+The platform provides persistent, multi-turn conversational chat sessions powered by MongoDB `conversations` and `messages` collections:
+- **`ConversationModel`**: Tracks user conversation metadata (`conversationId`, `userId`, `title`, `llmProvider`, `vectorStore`).
+- **`MessageModel`**: Persists each turn (`messageId`, `conversationId`, `userId`, `role`, `content`, `citations`).
+- **Context Injection**: When a user replies in an existing conversation, recent turns are automatically loaded and formatted as conversational memory for RAG retrieval and LLM context synthesis.
+
+### 8.2 Conversation REST API Endpoints
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `POST` | `/api/conversations` | Create a new named conversation session |
+| `GET` | `/api/conversations` | List all conversations for the authenticated user |
+| `GET` | `/api/conversations/:id` | Get conversation details and complete message history |
+| `DELETE` | `/api/conversations/:id` | Delete conversation and cascade-delete all its messages |
+| `GET` | `/api/conversations/:id/messages` | Retrieve only message history for a conversation |
+
+---
+
+## 9. Multi-Provider & Vector Database Management
 
 ### 8.1 LLM Providers
 
@@ -340,7 +372,7 @@ Clients initiate streaming via `POST /api/query/chat`:
 - 768-dimensional reduced embeddings (`text-embedding-3-small` and `text-embedding-3-large`) mapped directly into Qdrant collections.
 - Configure `OPENAI_API_KEY` in `.env`.
 
-### 8.2 Vector Store Engines
+### 9.2 Vector Store Engines
 
 #### Qdrant (Default Enterprise Engine)
 - Multi-threaded, scalable vector similarity search engine written in Rust.
@@ -353,9 +385,36 @@ Clients initiate streaming via `POST /api/query/chat`:
 
 ---
 
-## 9. Monitoring, Bull-Board & Operations
+## 10. Full-Stack Containerization & Docker Operations
 
-### 9.1 Bull-Board Background Queue Dashboard
+The platform includes production-grade containerization with multi-stage builds:
+- **Multi-Stage `Dockerfile`**:
+  - **Stage 1 (Builder)**: Compiles TypeScript and produces bundled ESM artifacts (`dist/server.js`, `dist/workers.js`) using Node 20-alpine.
+  - **Stage 2 (Runner)**: Minimal production runner with only production dependencies (`--omit=dev`), running under a secure non-root `node` user.
+- **Full-Stack Orchestration (`docker-compose.yml`)**:
+  - `mongodb`: Mongo 7.0 database container
+  - `qdrant`: Qdrant vector database container
+  - `redis`: Redis 7 alpine broker container
+  - `api`: Express 5 API server container
+  - `worker`: Background ingestion and chat inference worker container
+
+### Docker Operational Commands
+```bash
+# Build multi-stage production container images
+npm run docker:build
+
+# Launch complete full-stack environment
+npm run docker:up
+
+# Gracefully stop all container services
+npm run docker:down
+```
+
+---
+
+## 11. Monitoring, Bull-Board & Operations
+
+### 11.1 Bull-Board Background Queue Dashboard
 When Redis is running, Bull-Board is automatically mounted at:
 ```
 http://localhost:3000/admin/queues
@@ -366,35 +425,35 @@ Features:
 - Retry failed jobs with one click.
 - Clean up completed or stalled job records.
 
-### 9.2 Health Checks & Probes
+### 11.2 Health Checks & Probes
 - **`/health`**: Returns JSON status of core services (MongoDB, Redis, Qdrant).
 - **`/api/status`**: Detailed connectivity status for Gemini, Ollama, and Qdrant.
 
 ---
 
-## 10. Testing Pyramid & Quality Assurance
+## 12. Testing Pyramid & Quality Assurance
 
-The codebase includes an enterprise 4-tier testing pyramid using **Vitest** and **Supertest**:
+The codebase includes an enterprise 4-tier testing pyramid using **Vitest** and **Supertest** covering 20 test suites and 72 automated tests:
 
 ```
                        / \
                       /   \      Tier 4: E2E Tests (4)
                      / E2E \     - Full Multi-User RAG Isolation Lifecycle
                     /-------\
-                   /   API   \   Tier 3: API Contract Tests (13)
-                  / Contracts \  - Auth, Upload, Search, Rate Limiter
+                   /   API   \   Tier 3: API Contract Tests (18)
+                  / Contracts \  - Auth, Upload, Search, Rate Limiter, Conversations
                  /-------------\
-                /  Integration  \ Tier 2: Integration Tests (10)
-               /   Repositories  \ - MongoDB Repositories, Qdrant, Cache
+                /  Integration  \ Tier 2: Integration Tests (14)
+               /   Repositories  \ - MongoDB Repositories, Qdrant, Cache, Conversations
               /-------------------\
-             /     Unit Tests      \ Tier 1: Fast Unit Tests (28)
-            /   Pure Math & Models  \ - Scrypt Crypto, BM25, RRF, Chunker
+             /     Unit Tests      \ Tier 1: Fast Unit Tests (36)
+            /   Pure Math & Models  \ - Scrypt Crypto, BM25, RRF, Chunker, Reranker, OpenAI
            +-------------------------+
 ```
 
 Run test commands:
 ```bash
-# Execute entire test suite
+# Execute entire test suite (20 suites, 72 tests)
 npm test
 
 # Execute specific tiers
@@ -406,7 +465,7 @@ npm run test:e2e           # Tier 4: End-to-End
 
 ---
 
-## 11. Troubleshooting & Frequently Asked Questions
+## 13. Troubleshooting & Frequently Asked Questions
 
 ### Q1: What happens if MongoDB is offline?
 **A:** The platform includes **Repository Resilience**. `MongoUserRepository` automatically falls back to the embedded JSON user store (`./data/users.json`), allowing offline unit testing and development to continue uninterrupted without crashes.

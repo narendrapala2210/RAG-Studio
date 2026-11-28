@@ -2,7 +2,11 @@
 
 A modular, production-ready Retrieval-Augmented Generation (RAG) system built with **Node.js, Express 5, and TypeScript** following **Clean Architecture** principles.
 
-Features multi-tenant user authentication, persistent metadata storage with **MongoDB (Mongoose)**, enterprise vector search with **Qdrant**, hybrid retrieval (**Dense Vector + Sparse BM25 + Reciprocal Rank Fusion**), background job queues with **BullMQ & Redis 7**, query caching, and real-time Server-Sent Events (SSE) streaming answers with citation tracking.
+Features multi-tenant user authentication, enterprise security hardening (Helmet CSP/HSTS, CORS whitelist, Multer extension filters, Bull-Board protection), persistent metadata storage with **MongoDB (Mongoose)**, enterprise vector search with **Qdrant**, hybrid retrieval (**Dense Vector + Sparse BM25 + Reciprocal Rank Fusion**), two-stage precision reranking (**Cross-Encoder + Cohere API**), persistent multi-turn chat sessions, background job queues with **BullMQ & Redis 7**, query caching, full-stack Docker multi-stage containerization, and real-time Server-Sent Events (SSE) streaming answers with citation tracking.
+
+**Author:** Narendra  
+**License:** Enterprise / MIT  
+**Version:** 1.0.0 (Production Grade)  
 
 ---
 
@@ -10,30 +14,39 @@ Features multi-tenant user authentication, persistent metadata storage with **Mo
 
 - **Production Clean Architecture**:
   - **Core Layer (`src/core/`)**: Structured logging (Pino) and domain-specific `AppError` taxonomy.
-  - **Domain Layer (`src/domain/`)**: Pure domain models (`SafeUser`, `Citation`, `DocumentChunk`, `SearchResult`) and repository contracts (`IUserRepository`, `IDocumentRepository`).
+  - **Domain Layer (`src/domain/`)**: Pure domain models (`SafeUser`, `Citation`, `DocumentChunk`, `SearchResult`) and repository contracts (`IUserRepository`, `IDocumentRepository`, `IConversationRepository`).
   - **Application Layer (`src/application/`)**: Isolated, testable use cases for authentication (`RegisterUseCase`, `LoginUseCase`), document ingestion (`IngestDocumentUseCase`), and retrieval (`SearchChunksUseCase`).
-  - **Infrastructure Layer (`src/infrastructure/`)**: MongoDB Mongoose schemas & repositories, Qdrant client, Local vector store, Redis cache, and BullMQ queue producers.
+  - **Infrastructure Layer (`src/infrastructure/`)**: MongoDB Mongoose schemas & repositories (`UserModel`, `DocumentModel`, `ConversationModel`, `MessageModel`), Qdrant client, Local vector store, Redis cache, and BullMQ queue producers.
   - **Presentation Layer (`src/controllers/`, `src/routes/`)**: Express controllers, middlewares (JWT auth, rate limiting), and routing.
 
+- **Enterprise Security Hardening**:
+  - **Helmet Protection**: Strict Content Security Policy (CSP) headers, HTTP Strict Transport Security (HSTS), and clickjacking prevention.
+  - **CORS Whitelist**: Configurable origin restriction via `CORS_ALLOWED_ORIGINS` environment variable.
+  - **Multer File Validation**: Strict file extension whitelist (`.pdf`, `.txt`, `.md`, `.markdown`, `.json`, `.csv`) rejecting arbitrary or executable file uploads at the middleware layer.
+  - **Bull-Board Security**: Admin queue dashboard at `/admin/queues` guarded by JWT bearer authentication.
+
 - **Authentication, Authorization & Data Isolation**:
-  - **Multi-Tenant User Segregation**: Strict `userId` scoping across MongoDB document records, Qdrant vector payload filters, BM25 indices, and query cache keys.
+  - **Multi-Tenant User Segregation**: Strict `userId` scoping across MongoDB document records, conversation sessions, Qdrant vector payload filters, BM25 indices, and query cache keys.
   - **Cryptographic Security**: High-entropy scrypt password hashing (16-byte random salt, 64-byte key length) and HMAC-SHA256 JWT bearer token issuance.
   - **Rate Limiting Protection**: Sliding window rate limiting (`express-rate-limit`) protecting auth, document ingestion, and chat inference endpoints.
 
+- **Persistent Multi-Turn Chat Sessions**:
+  - **Conversation Management**: Full REST CRUD endpoints (`/api/conversations`) for managing named chat sessions.
+  - **Message History & Memory**: Messages stored in MongoDB with roles (`user`, `assistant`), content, timestamps, and exact citation source cards.
+  - **Conversational Memory Injection**: Recent turns automatically incorporated into RAG inference queries for contextual follow-up questions.
+
 - **Persistent Database Layer (MongoDB via Mongoose)**:
   - **User Store**: Indexed on `userId` (unique), `username` (unique), and `email` (unique).
-  - **Document Metadata**: Indexed on `documentId`, `userId`, and `status` (`pending` $\to$ `processing` $\to$ `indexed` $\to$ `failed`).
+  - **Document Metadata**: Indexed on `documentId`, `userId`, and `status` (`pending` → `processing` → `indexed` → `failed`).
+  - **Conversation & Message Stores**: Compound index on `{ userId: 1, updatedAt: -1 }` and `{ conversationId: 1, createdAt: 1 }`.
   - **Repository Resilience**: Automatic fallback to local persistence if MongoDB is temporarily offline in lightweight dev/test environments.
 
-- **Enterprise Vector Search (Qdrant by Default)**:
-  - **Primary Vector Engine**: Powered by **Qdrant** (`@qdrant/js-client-rest`) running on port `6333` with 768-dimensional cosine distance collections and UUID point mapping.
-  - **Zero-Setup Fallback**: Embedded persistent local JSON vector store available on-demand.
-
-- **Hybrid Search & Reciprocal Rank Fusion (RRF)**:
-  - Combines **Dense Semantic Embeddings** with **Sparse Lexical BM25** search using Reciprocal Rank Fusion ($k=60$) for optimal recall and ranking precision.
+- **Two-Stage Advanced RAG Retrieval & Reranking**:
+  - **Stage 1: High-Recall Hybrid Retrieval**: Combines **Dense Semantic Embeddings** (Qdrant) with **Sparse Lexical BM25** search using Reciprocal Rank Fusion (RRF, $k=60$) to build a 16-candidate pool.
+  - **Stage 2: Precision Cross-Encoder Reranking**: Re-scores candidate chunks using cross-attention token interaction, exact phrase matching bonus, contiguous bigram co-occurrence, and positional early-mention density, with seamless fallback to Cohere Rerank API.
 
 - **Multi-Provider LLM & Embedding Switching**:
-  - **OpenAI**: Support for `gpt-4o-mini` (default), `gpt-4o`, and `o1-mini` with 768-dim reduced embeddings (`text-embedding-3-small`, `text-embedding-3-large`).
+  - **OpenAI**: Support for `gpt-4o-mini` (default), `gpt-4o`, and `o1-mini` with 768-dim reduced embeddings (`text-embedding-3-small`, `text-embedding-3-large`) for unified Qdrant schema compatibility.
   - **Google Gemini SDK**: `gemini-1.5-flash` and `text-embedding-004`.
   - **Ollama (100% Local & Free)**: Offline inference via `llama3.2` and `nomic-embed-text`.
   - Dynamic runtime switching per request without backend restarts.
@@ -44,11 +57,12 @@ Features multi-tenant user authentication, persistent metadata storage with **Mo
   - **Bull-Board Dashboard**: Interactive monitoring UI at `/admin/queues` showing job lifecycle (active, completed, delayed, failed).
   - **Synchronous Fallback**: Gracefully falls back to direct synchronous ingestion if Redis is not started.
 
-- **Fast Query Caching (<50ms)**:
-  - LRU / Redis query cache with automatic user-scoped invalidation on document uploads or deletions.
+- **Full-Stack Containerization (Docker & Compose)**:
+  - Multi-stage `Dockerfile` with Alpine builder and secure non-root `nodejs` production runner.
+  - Orchestrated `docker-compose.yml` including `mongodb`, `qdrant`, `redis`, `api`, and `worker` services.
 
 - **4-Tier Testing Pyramid (Vitest & Supertest)**:
-  - 100% passing test pyramid: Unit, Integration, API Contract, and End-to-End lifecycle tests (55+ automated tests).
+  - 100% passing test pyramid: Unit, Integration, API Contract, and End-to-End lifecycle tests (20 test suites, 72 automated tests).
 
 ---
 
@@ -72,8 +86,8 @@ Features multi-tenant user authentication, persistent metadata storage with **Mo
 │   │   └── query/                        # SearchChunksUseCase
 │   ├── infrastructure/                   # External adapters & storage
 │   │   ├── database/                     # MongoDB connection, Mongoose schemas & repositories
-│   │   │   ├── schemas/                  # user.schema.ts, document.schema.ts
-│   │   │   └── repositories/             # mongo-user.repository.ts, mongo-document.repository.ts
+│   │   │   ├── schemas/                  # user.schema.ts, document.schema.ts, conversation.schema.ts, message.schema.ts
+│   │   │   └── repositories/             # mongo-user.repository.ts, mongo-document.repository.ts, mongo-conversation.repository.ts
 │   │   └── repositories/                 # json-user.repository.ts (resilience fallback)
 │   ├── config/                           # Environment configuration
 │   │   ├── app.config.ts                 # Zod-validated nested config
@@ -84,6 +98,7 @@ Features multi-tenant user authentication, persistent metadata storage with **Mo
 │   ├── controllers/                      # HTTP request controllers
 │   │   ├── auth.controller.ts            # Register, login, me
 │   │   ├── document.controller.ts        # Upload, list, delete documents
+│   │   ├── conversation.controller.ts    # Create, list, get, delete conversations
 │   │   ├── job.controller.ts             # BullMQ background job polling
 │   │   └── query.controller.ts           # Hybrid search & SSE streaming chat
 │   ├── routes/                           # Route definitions & mounting
@@ -96,235 +111,104 @@ Features multi-tenant user authentication, persistent metadata storage with **Mo
 │   │   ├── auth/                         # Crypto & token services
 │   │   ├── cache/                        # Query caching & invalidation
 │   │   ├── ingestion/                    # Document parser (PDF/TXT/MD) & recursive chunker
-│   │   ├── providers/                    # Gemini & Ollama adapters
-│   │   ├── search/                       # BM25 sparse index & RRF fusion
-│   │   └── vectorstore/                  # Qdrant (default) & Local vector stores
-│   ├── app.ts                            # Express application factory & middleware setup
-│   └── server.ts                         # Server bootstrap & graceful shutdown lifecycle
-├── tests/                                # 4-Tier Testing Pyramid
-│   ├── unit/                             # AppError, BM25, Chunker, Crypto, RRF, UseCases
-│   ├── integration/                      # Mongo repositories, Local vectorstore, Cache, Storage
-│   ├── api/                              # Supertest API contracts: Auth, Document, Health, RateLimiter
-│   ├── e2e/                              # End-to-end multi-user RAG lifecycle & data isolation
-│   ├── fixtures/                         # Test fixtures & sample documents
-│   └── helpers/                          # Auth token & cleanup test utilities
-├── docker-compose.yml                    # MongoDB (27017), Qdrant (6333), Redis (6379)
-├── sample-data/                          # Ready-to-use sample documents
-├── .env.example
-├── tsconfig.json
-└── package.json
+│   │   ├── providers/                    # Gemini, Ollama, & OpenAI adapters
+│   │   └── search/                       # BM25 sparse index, RRF fusion, & Reranker
+│   ├── app.ts                            # Express application setup
+│   └── server.ts                         # Server entrypoint & graceful shutdown
+├── Dockerfile                            # Multi-stage production Dockerfile
+├── .dockerignore                         # Optimized container build exclusions
+├── docker-compose.yml                    # Multi-container orchestration
+└── package.json                          # Scripts & dependencies
 ```
 
 ---
 
-## 🚀 Quick Start Guide
+## 🚀 Quickstart & Docker Operations
 
-### 1. Prerequisites
-- [Node.js](https://nodejs.org/) v20+
-- [Docker & Docker Compose](https://www.docker.com/) (for MongoDB, Qdrant, and Redis)
-- [Ollama](https://ollama.com/) (for 100% offline local LLM inference)
-
----
-
-### 2. Launch Infrastructure Services
-
-Start **MongoDB**, **Qdrant**, and **Redis** with a single command:
+### 1. Installation
 ```bash
-npm run services:up
-```
-
-*Or start individual services as needed:*
-- **MongoDB**: `npm run mongo:up` *(Port 27017)*
-- **Qdrant**: `npm run qdrant:up` *(Port 6333, Web Dashboard: [http://localhost:6333/dashboard](http://localhost:6333/dashboard))*
-- **Redis**: `npm run redis:up` *(Port 6379)*
-
-To stop all services:
-```bash
-npm run services:down
-```
-
----
-
-### 3. Environment Configuration
-
-Copy the sample environment file:
-```bash
+git clone <repo-url>
+cd RAG
+npm install
 cp .env.example .env
 ```
 
-Key environment settings in `.env`:
-```env
-# Server
+### 2. Environment Configuration
+Edit `.env` with your API keys:
+```ini
 PORT=3000
 NODE_ENV=development
 
-# Authentication & Security
-JWT_SECRET=super-secret-jwt-key-replace-in-production-min32chars
-JWT_EXPIRES_IN=24h
+# LLM & Vector Store Selection
+DEFAULT_LLM_PROVIDER=gemini        # 'gemini' | 'ollama' | 'openai'
+DEFAULT_VECTOR_STORE=qdrant        # 'qdrant' | 'local'
 
-# Database (MongoDB Mongoose)
-MONGODB_URI=mongodb://127.0.0.1:27017/rag_db
+# OpenAI Configuration
+OPENAI_API_KEY=your_openai_api_key_here
+OPENAI_CHAT_MODEL=gpt-4o-mini      # 'gpt-4o-mini' | 'gpt-4o' | 'o1-mini'
+OPENAI_EMBED_MODEL=text-embedding-3-small
 
-# Primary Vector Store (Qdrant by default)
-DEFAULT_VECTOR_STORE=qdrant
-QDRANT_URL=http://127.0.0.1:6333
-QDRANT_COLLECTION=rag_documents
-
-# Redis & Background Queues
-REDIS_HOST=127.0.0.1
-REDIS_PORT=6379
-
-# LLM Providers
-DEFAULT_LLM_PROVIDER=ollama
-OLLAMA_BASE_URL=http://127.0.0.1:11434
-OLLAMA_CHAT_MODEL=llama3.2
-OLLAMA_EMBED_MODEL=nomic-embed-text
-
-# Optional: Google Gemini
+# Google Gemini Configuration
 GEMINI_API_KEY=your_gemini_api_key_here
 
-# Optional: OpenAI (gpt-4o-mini, gpt-4o, o1-mini)
-OPENAI_API_KEY=your_openai_api_key_here
-OPENAI_CHAT_MODEL=gpt-4o-mini
-OPENAI_EMBED_MODEL=text-embedding-3-small
+# Infrastructure Connections
+MONGODB_URI=mongodb://127.0.0.1:27017/rag_db
+REDIS_HOST=127.0.0.1
+REDIS_PORT=6379
+QDRANT_URL=http://127.0.0.1:6333
 ```
 
----
-
-### 4. Setup Ollama Models (Default Local LLM)
-
-If running locally with Ollama, pull the default models:
+### 3. Docker Deployment Commands
 ```bash
-ollama pull llama3.2
-ollama pull nomic-embed-text
+# Launch background services (MongoDB, Qdrant, Redis)
+npm run services:up
+
+# Build full-stack application containers
+npm run docker:build
+
+# Launch entire production stack in Docker
+npm run docker:up
+
+# Stop all Docker services
+npm run docker:down
 ```
 
----
-
-### 5. Run the Application
-
-#### Development Mode (with Live Hot-Reloading)
+### 4. Development Workflow
 ```bash
+# Start API server in watch mode
 npm run dev
+
+# Start BullMQ worker in watch mode
+npm run worker
 ```
 
-#### Production Build & Execution
-```bash
-# Typecheck & bundle with esbuild
-npm run build
-
-# Start production server
-npm start
-```
-
-Open your browser at:
-- **Interactive Web UI**: [http://localhost:3000](http://localhost:3000)
-- **BullMQ Queue Dashboard**: [http://localhost:3000/admin/queues](http://localhost:3000/admin/queues)
-- **Health Check Endpoint**: [http://localhost:3000/health](http://localhost:3000/health)
+Open `http://localhost:3000` to access the interactive web interface, or `http://localhost:3000/admin/queues` for Bull-Board.
 
 ---
 
-## 🧪 Testing Pyramid (Vitest & Supertest)
+## 🧪 Comprehensive 4-Tier Testing Suite
 
-The project includes an enterprise-grade 4-tier testing pyramid:
+The testing pyramid spans 20 test suites with 72 automated tests executing across all layers:
 
 ```bash
-# Run all 60+ tests across the pyramid
+# Run complete test suite (20 suites, 72 tests)
 npm test
 
-# Run specific testing tiers
-npm run test:unit          # Fast unit tests: pure functions, use cases, crypto, RRF, chunker
-npm run test:integration   # Integration tests: MongoDB repositories, cache, storage, vectorstore
-npm run test:api           # API contract tests: auth, documents, health probe, rate limiter
-npm run test:e2e           # End-to-end multi-user RAG lifecycle & data isolation test
-
-# Run tests in watch mode
-npm run test:watch
+# Run specific test tiers
+npm run test:unit          # Unit: Crypto, BM25, RRF, Chunker, Reranker, OpenAI Provider
+npm run test:integration   # Integration: MongoDB, Qdrant, User Store, Cache, Conversations
+npm run test:api           # API Contracts: Auth, Documents, Rate Limiter, Health, Conversations
+npm run test:e2e           # End-to-End: Full multi-user isolation lifecycle
 ```
 
 ---
 
-## 📡 API Reference
+## 🔒 Security & Compliance
 
-### 🔐 Authentication (`/api/auth`)
-- `POST /api/auth/register`
-  - Body: `{ "username": "alice", "email": "alice@example.com", "password": "SecurePassword123!", "displayName": "Alice" }`
-  - Returns: Safe user record and signed JWT token.
-- `POST /api/auth/login`
-  - Body: `{ "username": "alice", "password": "SecurePassword123!" }`
-  - Returns: Safe user record and signed JWT token.
-- `GET /api/auth/me`
-  - Header: `Authorization: Bearer <token>`
-  - Returns: Current user profile and roles.
+- **Multi-Tenant Scoping**: All database queries and vector point searches enforce `userId` segregation.
+- **Strict Headers**: Helmet CSP directives and HSTS enabled.
+- **Upload Sanitization**: Multer whitelist rejects non-document extensions before writing to disk.
+- **Admin Protection**: Admin queues UI protected by JWT authentication guards.
 
----
-
-### 📄 Document Management (`/api/documents`)
-- `POST /api/documents/upload`
-  - Headers: `Authorization: Bearer <token>` (or `x-user-id`)
-  - Body: `multipart/form-data` with `file`, optional `llmProvider`, `vectorStore` (defaults to `qdrant`).
-  - Asynchronously enqueues job via BullMQ; records metadata in MongoDB.
-  - Returns HTTP 202 (`queued: true`, `jobId`, `statusUrl`).
-- `GET /api/documents`
-  - Headers: `Authorization: Bearer <token>`
-  - Lists indexed documents belonging to the authenticated user from MongoDB.
-- `DELETE /api/documents/:documentId`
-  - Headers: `Authorization: Bearer <token>`
-  - Removes document metadata from MongoDB, vectors from Qdrant, and entries from BM25.
-
----
-
-### ⏳ Ingestion Job Progress (`/api/jobs`)
-- `GET /api/jobs/:id`
-  - Returns job progress stage (`extracting`, `chunking`, `embedding`, `indexing`, `completed`) and percent completion.
-
----
-
-### 🔍 Search & Streaming Chat (`/api/query`)
-- `POST /api/query/search`
-  - Headers: `Authorization: Bearer <token>`
-  - Body: `{ "query": "What are the server specs?", "topK": 4, "vectorStore": "qdrant" }`
-  - Returns hybrid search results (dense vector + BM25 with RRF scoring).
-- `POST /api/query/chat` (Server-Sent Events)
-  - Headers: `Authorization: Bearer <token>`
-  - Body: `{ "question": "Summarize the vacation policy", "llmProvider": "ollama", "vectorStore": "qdrant" }`
-  - SSE Event Stream:
-    - `event: init` — Metadata and latency info.
-    - `event: citations` — Verified source document chunks with confidence percentages.
-    - `event: delta` — Token-by-token typewriter text generation.
-    - `event: done` — Completion signal with final stats.
-
----
-
-### 🩺 System Diagnostics & Monitoring
-- `GET /health`
-  - Liveness & readiness probe reporting status of MongoDB, Redis, and default vector store.
-- `GET /api/status`
-  - Detailed health diagnostics for Gemini, Ollama, and Qdrant.
-- `GET /admin/queues`
-  - Bull-Board visual interface for monitoring active, waiting, and failed background queue jobs.
-
----
-
-## 💡 Walkthrough (Presentation Script)
-
-1. **Start Services & App**:
-   ```bash
-   npm run services:up
-   npm run dev
-   ```
-2. **Access Web Studio**:
-   - Open [http://localhost:3000](http://localhost:3000).
-   - Check the top header showing **Active Vector DB: Qdrant** and **LLM: Ollama (or Gemini)**.
-3. **Upload Knowledge**:
-   - Drag and drop `sample-data/rag_handbook.md` into the dropzone.
-   - Watch the BullMQ background ingestion worker chunk and embed the document in real time.
-4. **Inspect Background Queue**:
-   - Open [http://localhost:3000/admin/queues](http://localhost:3000/admin/queues) to inspect the Bull-Board dashboard showing completed jobs.
-5. **Ask Questions with Streaming & Citations**:
-   - Query: *"Summarize the vacation policy"* or *"What GPU clusters do we run?"*.
-   - Watch the real-time token-by-token SSE streaming response.
-   - Expand the **"Sources & Citations"** drawer to verify source chunks and match percentages.
-6. **Multi-User Data Isolation**:
-   - Register two distinct users (`user1` and `user2`).
-   - Documents uploaded by `user1` are strictly invisible to `user2` across MongoDB records, Qdrant vectors, BM25 indices, and query cache.
+**Multi-Provider Enterprise RAG Platform**  
+*Authored by Narendra | Enterprise RAG Studio 2026*
