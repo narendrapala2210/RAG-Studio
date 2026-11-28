@@ -81,3 +81,75 @@ export function chunkText(
     text: content,
   }));
 }
+
+export interface HierarchicalChunkOptions {
+  parentChunkSize?: number; // e.g. 1000
+  childChunkSize?: number;  // e.g. 250
+  childOverlap?: number;    // e.g. 50
+  userId?: string;
+}
+
+/**
+ * Splits document into small-to-big parent-child chunk hierarchies
+ */
+export function hierarchicalChunkText(
+  text: string,
+  documentId: string,
+  filename: string,
+  options: HierarchicalChunkOptions = {}
+): DocumentChunk[] {
+  const parentSize = options.parentChunkSize || 1000;
+  const childSize = options.childChunkSize || 250;
+  const childOverlap = options.childOverlap || 50;
+  const userId = options.userId || 'default_user';
+
+  // 1. Generate Parent Chunks (broader context paragraphs)
+  const parentChunks = chunkText(text, documentId, filename, {
+    chunkSize: parentSize,
+    chunkOverlap: 100,
+    userId,
+  });
+
+  const allChildChunks: DocumentChunk[] = [];
+  let globalChildIndex = 0;
+
+  // 2. For each parent chunk, generate focused child chunks
+  for (let pIdx = 0; pIdx < parentChunks.length; pIdx++) {
+    const parent = parentChunks[pIdx];
+    const parentId = `${documentId}_parent_${pIdx}`;
+
+    const children = chunkText(parent.text, documentId, filename, {
+      chunkSize: childSize,
+      chunkOverlap: childOverlap,
+      userId,
+    });
+
+    for (let cIdx = 0; cIdx < children.length; cIdx++) {
+      const child = children[cIdx];
+      allChildChunks.push({
+        id: `${documentId}_child_${globalChildIndex}`,
+        documentId,
+        userId,
+        filename,
+        chunkIndex: globalChildIndex + 1,
+        totalChunks: 0,
+        text: child.text,
+        parentId,
+        parentText: parent.text,
+        metadata: {
+          parentIndex: pIdx,
+          childIndex: cIdx,
+          isHierarchical: true,
+        },
+      });
+      globalChildIndex++;
+    }
+  }
+
+  const total = allChildChunks.length;
+  for (const c of allChildChunks) {
+    c.totalChunks = total;
+  }
+
+  return allChildChunks;
+}

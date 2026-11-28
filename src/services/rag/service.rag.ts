@@ -4,7 +4,7 @@ import { appConfig } from '../../config';
 import { Citation, DocumentChunk, IngestionResult, SearchResult, UserContext } from '../../types';
 import { getEmbeddingProvider, getLLMProvider } from '../providers';
 import { getVectorStore } from '../vectorstore';
-import { chunkText, extractTextFromFile } from '../ingestion';
+import { chunkText, extractTextFromFile, hierarchicalChunkText } from '../ingestion';
 import { bm25Service, reciprocalRankFusion, rerankerService } from '../search';
 import { queryCache } from '../cache';
 
@@ -12,7 +12,7 @@ export class RAGService {
   async ingestFile(
     filePath: string,
     originalFilename: string,
-    options?: { llmProvider?: string; vectorStore?: string; userContext?: UserContext }
+    options?: { llmProvider?: string; vectorStore?: string; userContext?: UserContext; useHierarchical?: boolean }
   ): Promise<IngestionResult> {
     const startTime = Date.now();
     const documentId = `doc_${crypto.randomUUID().slice(0, 8)}`;
@@ -27,12 +27,19 @@ export class RAGService {
       throw new Error('Extracted document is empty or could not be read.');
     }
 
-    // 2. Chunk text with user context
-    const chunks: DocumentChunk[] = chunkText(extracted.text, documentId, originalFilename, {
-      chunkSize: appConfig.ingestion.chunkSize,
-      chunkOverlap: appConfig.ingestion.chunkOverlap,
-      userId,
-    });
+    // 2. Chunk text with hierarchical small-to-big capability
+    const chunks: DocumentChunk[] = options?.useHierarchical
+      ? hierarchicalChunkText(extracted.text, documentId, originalFilename, {
+          parentChunkSize: 1000,
+          childChunkSize: 300,
+          childOverlap: 50,
+          userId,
+        })
+      : chunkText(extracted.text, documentId, originalFilename, {
+          chunkSize: appConfig.ingestion.chunkSize,
+          chunkOverlap: appConfig.ingestion.chunkOverlap,
+          userId,
+        });
 
     if (chunks.length === 0) {
       throw new Error('Document produced 0 chunks.');
@@ -134,6 +141,7 @@ export class RAGService {
   formatContext(results: SearchResult[]): { contextText: string; citations: Citation[] } {
     const citations: Citation[] = [];
     const contextBlocks: string[] = [];
+    const seenParentIds = new Set<string>();
 
     for (let i = 0; i < results.length; i++) {
       const { chunk, score } = results[i];
@@ -148,9 +156,19 @@ export class RAGService {
         score: Math.round(score * 100) / 100,
       });
 
-      contextBlocks.push(
-        `[Source ${i + 1}: ${chunk.filename} (Chunk ${chunk.chunkIndex}/${chunk.totalChunks})]\n${chunk.text}`
-      );
+      // Small-to-big retrieval: inject parent block if available, deduplicating across matching child chunks
+      if (chunk.parentId && chunk.parentText) {
+        if (!seenParentIds.has(chunk.parentId)) {
+          seenParentIds.add(chunk.parentId);
+          contextBlocks.push(
+            `[Source ${contextBlocks.length + 1}: ${chunk.filename} (Section ${chunk.parentId})]\n${chunk.parentText}`
+          );
+        }
+      } else {
+        contextBlocks.push(
+          `[Source ${contextBlocks.length + 1}: ${chunk.filename} (Chunk ${chunk.chunkIndex}/${chunk.totalChunks})]\n${chunk.text}`
+        );
+      }
     }
 
     return {

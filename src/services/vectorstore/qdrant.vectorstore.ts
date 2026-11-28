@@ -62,6 +62,8 @@ export class QdrantVectorStore implements VectorStore {
           chunkIndex: chunk.chunkIndex,
           totalChunks: chunk.totalChunks,
           text: chunk.text,
+          parentId: chunk.parentId,
+          parentText: chunk.parentText,
           metadata: chunk.metadata || {},
         },
       };
@@ -104,6 +106,8 @@ export class QdrantVectorStore implements VectorStore {
           chunkIndex: payload.chunkIndex,
           totalChunks: payload.totalChunks,
           text: payload.text,
+          parentId: payload.parentId,
+          parentText: payload.parentText,
           metadata: payload.metadata,
         },
         score: hit.score,

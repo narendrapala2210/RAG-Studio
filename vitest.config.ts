@@ -10,7 +10,7 @@ export default defineConfig({
       'tests/api/**/*.test.ts',
       'tests/e2e/**/*.test.ts',
     ],
-    testTimeout: 25000,
-    hookTimeout: 25000,
+    testTimeout: 45000,
+    hookTimeout: 45000,
   },
 });

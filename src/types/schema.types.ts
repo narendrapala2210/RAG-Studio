@@ -15,6 +15,8 @@ export interface DocumentChunk {
   totalChunks: number;
   text: string;
   vector?: number[];
+  parentId?: string;
+  parentText?: string;
   metadata?: Record<string, any>;
 }
 
