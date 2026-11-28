@@ -391,10 +391,13 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
         [Paragraph("DEFAULT_VECTOR_STORE", table_code_style), Paragraph("qdrant", table_cell_style), Paragraph("Primary vector database ('qdrant' or 'local').", table_cell_style)],
         [Paragraph("QDRANT_URL", table_code_style), Paragraph("http://127.0.0.1:6333", table_cell_style), Paragraph("REST API endpoint for Qdrant vector database.", table_cell_style)],
         [Paragraph("REDIS_HOST / PORT", table_code_style), Paragraph("127.0.0.1 / 6379", table_cell_style), Paragraph("Redis host & port for BullMQ and query cache.", table_cell_style)],
-        [Paragraph("DEFAULT_LLM_PROVIDER", table_code_style), Paragraph("ollama", table_cell_style), Paragraph("Primary LLM engine ('ollama' or 'gemini').", table_cell_style)],
+        [Paragraph("DEFAULT_LLM_PROVIDER", table_code_style), Paragraph("ollama", table_cell_style), Paragraph("Primary LLM engine ('ollama', 'gemini', 'openai').", table_cell_style)],
         [Paragraph("OLLAMA_CHAT_MODEL", table_code_style), Paragraph("llama3.2", table_cell_style), Paragraph("Model tag used for conversational generation.", table_cell_style)],
         [Paragraph("OLLAMA_EMBED_MODEL", table_code_style), Paragraph("nomic-embed-text", table_cell_style), Paragraph("Model tag used for 768-dim vector embeddings.", table_cell_style)],
         [Paragraph("GEMINI_API_KEY", table_code_style), Paragraph("(optional)", table_cell_style), Paragraph("Google AI Studio API key for Gemini models.", table_cell_style)],
+        [Paragraph("OPENAI_API_KEY", table_code_style), Paragraph("(optional)", table_cell_style), Paragraph("API key for OpenAI models (GPT-4o, etc.).", table_cell_style)],
+        [Paragraph("OPENAI_CHAT_MODEL", table_code_style), Paragraph("gpt-4o-mini", table_cell_style), Paragraph("Chat model ('gpt-4o-mini', 'gpt-4o', 'o1-mini').", table_cell_style)],
+        [Paragraph("OPENAI_EMBED_MODEL", table_code_style), Paragraph("text-embedding-3-small", table_cell_style), Paragraph("Embedding model (768-dim reduced).", table_cell_style)],
     ]
     env_table = Table(env_table_data, colWidths=[130, 140, 210])
     env_table.setStyle(TableStyle([
@@ -613,6 +616,7 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
     ))
     story.append(Paragraph("• <b>Ollama (Local Offline):</b> Complete data confidentiality; runs on local GPU/CPU with <code>llama3.2</code> and <code>nomic-embed-text</code>.", bullet_style))
     story.append(Paragraph("• <b>Google Gemini:</b> High-speed cloud generation using <code>gemini-1.5-flash</code> and <code>text-embedding-004</code>.", bullet_style))
+    story.append(Paragraph("• <b>OpenAI Enterprise:</b> Multi-model intelligence supporting <code>gpt-4o-mini</code> (default streaming), <code>gpt-4o</code> (frontier multimodal), and <code>o1-mini</code> (deep reasoning) with 768-dim reduced embeddings (<code>text-embedding-3-small</code>).", bullet_style))
     story.append(Paragraph("• <b>Qdrant (Default):</b> Scalable vector database with payload filtering by <code>userId</code>.", bullet_style))
     story.append(Paragraph("• <b>Local Vector Store:</b> Embedded persistent JSON vector store for zero-setup deployments.", bullet_style))
     story.append(Spacer(1, 10))
@@ -626,7 +630,7 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
 
     test_pyramid_data = [
         [Paragraph("Tier", table_header_style), Paragraph("Scope", table_header_style), Paragraph("Tests", table_header_style), Paragraph("Command", table_header_style)],
-        [Paragraph("Tier 1: Unit", table_code_style), Paragraph("AppError, BM25, Chunker, Scrypt Crypto, RRF, Use Cases", table_cell_style), Paragraph("28 tests", table_cell_style), Paragraph("npm run test:unit", table_code_style)],
+        [Paragraph("Tier 1: Unit", table_code_style), Paragraph("AppError, BM25, Chunker, Scrypt Crypto, RRF, OpenAI Provider, Use Cases", table_cell_style), Paragraph("33 tests", table_cell_style), Paragraph("npm run test:unit", table_code_style)],
         [Paragraph("Tier 2: Integration", table_code_style), Paragraph("Mongo Repositories, Qdrant Adapter, Cache, Storage", table_cell_style), Paragraph("10 tests", table_cell_style), Paragraph("npm run test:integration", table_code_style)],
         [Paragraph("Tier 3: API Contracts", table_code_style), Paragraph("Auth endpoints, Document upload/list, Health, Rate Limiter", table_cell_style), Paragraph("13 tests", table_cell_style), Paragraph("npm run test:api", table_code_style)],
         [Paragraph("Tier 4: E2E Lifecycle", table_code_style), Paragraph("Multi-user registration, upload, isolation, and search", table_cell_style), Paragraph("4 tests", table_cell_style), Paragraph("npm run test:e2e", table_code_style)],

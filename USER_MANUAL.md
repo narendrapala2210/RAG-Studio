@@ -123,11 +123,14 @@ All configuration is loaded from `.env` and strictly validated at application st
 | | `QDRANT_COLLECTION`| `rag_documents` | Collection name for chunk vector points |
 | **Queue & Cache** | `REDIS_HOST` | `127.0.0.1` | Redis host for BullMQ queues and pub/sub |
 | | `REDIS_PORT` | `6379` | Redis TCP connection port |
-| **LLM Provider**| `DEFAULT_LLM_PROVIDER` | `ollama` | Active default LLM (`ollama` or `gemini`) |
+| **LLM Provider**| `DEFAULT_LLM_PROVIDER` | `ollama` | Active default LLM (`ollama`, `gemini`, `openai`) |
 | | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434`| HTTP API endpoint for local Ollama daemon |
 | | `OLLAMA_CHAT_MODEL` | `llama3.2` | Model tag for conversational generation |
 | | `OLLAMA_EMBED_MODEL`| `nomic-embed-text` | Model tag for generating embeddings |
 | | `GEMINI_API_KEY` | *(Optional)* | Google AI Studio API key for Gemini models |
+| | `OPENAI_API_KEY` | *(Optional)* | OpenAI API key for GPT models |
+| | `OPENAI_CHAT_MODEL`| `gpt-4o-mini` | Chat model (`gpt-4o-mini`, `gpt-4o`, `o1-mini`) |
+| | `OPENAI_EMBED_MODEL`| `text-embedding-3-small`| Embedding model (768-dim reduced) |
 
 ---
 
@@ -328,6 +331,14 @@ Clients initiate streaming via `POST /api/query/chat`:
 - Default chat model: `gemini-1.5-flash`
 - Default embedding model: `text-embedding-004`
 - Set `GEMINI_API_KEY` in `.env`.
+
+#### OpenAI Enterprise Cloud
+- Multi-model intelligence supporting cutting-edge reasoning and low-latency chat:
+  - `gpt-4o-mini`: Default high-speed, cost-effective inference for real-time streaming.
+  - `gpt-4o`: Multimodal frontier intelligence for deep document synthesis and cross-referencing.
+  - `o1-mini`: Specialized reasoning model optimized for STEM, code, and technical documents.
+- 768-dimensional reduced embeddings (`text-embedding-3-small` and `text-embedding-3-large`) mapped directly into Qdrant collections.
+- Configure `OPENAI_API_KEY` in `.env`.
 
 ### 8.2 Vector Store Engines
 

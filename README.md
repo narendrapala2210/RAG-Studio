@@ -33,6 +33,7 @@ Features multi-tenant user authentication, persistent metadata storage with **Mo
   - Combines **Dense Semantic Embeddings** with **Sparse Lexical BM25** search using Reciprocal Rank Fusion ($k=60$) for optimal recall and ranking precision.
 
 - **Multi-Provider LLM & Embedding Switching**:
+  - **OpenAI**: Support for `gpt-4o-mini` (default), `gpt-4o`, and `o1-mini` with 768-dim reduced embeddings (`text-embedding-3-small`, `text-embedding-3-large`).
   - **Google Gemini SDK**: `gemini-1.5-flash` and `text-embedding-004`.
   - **Ollama (100% Local & Free)**: Offline inference via `llama3.2` and `nomic-embed-text`.
   - Dynamic runtime switching per request without backend restarts.
@@ -181,6 +182,11 @@ OLLAMA_EMBED_MODEL=nomic-embed-text
 
 # Optional: Google Gemini
 GEMINI_API_KEY=your_gemini_api_key_here
+
+# Optional: OpenAI (gpt-4o-mini, gpt-4o, o1-mini)
+OPENAI_API_KEY=your_openai_api_key_here
+OPENAI_CHAT_MODEL=gpt-4o-mini
+OPENAI_EMBED_MODEL=text-embedding-3-small
 ```
 
 ---
@@ -223,7 +229,7 @@ Open your browser at:
 The project includes an enterprise-grade 4-tier testing pyramid:
 
 ```bash
-# Run all 55+ tests across the pyramid
+# Run all 60+ tests across the pyramid
 npm test
 
 # Run specific testing tiers

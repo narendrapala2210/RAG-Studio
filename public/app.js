@@ -313,13 +313,14 @@ async function checkHealth() {
     const data = await res.json();
 
     // Check LLM
-    const activeLLMStatus = data.providers[selectedLLM];
+    const providerKey = selectedLLM.split(':')[0];
+    const activeLLMStatus = data.providers[providerKey] || data.providers[selectedLLM];
     const isLLMReady = activeLLMStatus?.llm?.ok && activeLLMStatus?.embeddings?.ok;
     
     llmStatusPill.className = `status-item ${isLLMReady ? 'connected' : 'warning'}`;
     llmStatusPill.querySelector('.status-label').textContent = isLLMReady
       ? `${selectedLLM.toUpperCase()}: Ready (${activeLLMStatus.chatModel})`
-      : `${selectedLLM.toUpperCase()}: ${activeLLMStatus?.embeddings?.message || 'Check .env'}`;
+      : `${selectedLLM.toUpperCase()}: ${activeLLMStatus?.embeddings?.message || activeLLMStatus?.llm?.message || 'Check .env'}`;
 
     // Check Vector Store
     const activeVectorStatus = data.vectorStores[selectedVectorStore];

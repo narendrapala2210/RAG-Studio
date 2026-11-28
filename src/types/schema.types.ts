@@ -48,7 +48,7 @@ export interface StreamEvent {
   data: any;
 }
 
-export type LLMProviderType = 'gemini' | 'ollama';
+export type LLMProviderType = 'gemini' | 'ollama' | 'openai';
 export type VectorStoreType = 'local' | 'qdrant';
 
 export interface ProviderStatus {

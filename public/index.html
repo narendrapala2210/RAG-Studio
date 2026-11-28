@@ -32,13 +32,16 @@
           <select id="llmSelect">
             <option value="ollama" selected>Ollama Local (Llama 3.2)</option>
             <option value="gemini">Google Gemini (Gemini 1.5 Flash)</option>
+            <option value="openai:gpt-4o-mini">OpenAI (GPT-4o Mini)</option>
+            <option value="openai:gpt-4o">OpenAI (GPT-4o)</option>
+            <option value="openai:o1-mini">OpenAI (o1-Mini)</option>
           </select>
         </div>
         <div class="control-group">
           <label for="vectorStoreSelect">Vector Database</label>
           <select id="vectorStoreSelect">
-            <option value="local" selected>Local Persistent Store (Zero-setup)</option>
-            <option value="qdrant">Qdrant (Docker Compose)</option>
+            <option value="qdrant" selected>Qdrant (Port 6333)</option>
+            <option value="local">Local Persistent Store (Zero-setup)</option>
           </select>
         </div>
         <!-- User Authentication & Profile -->

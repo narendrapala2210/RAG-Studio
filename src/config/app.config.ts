@@ -8,7 +8,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
 
   // Defaults
-  DEFAULT_LLM_PROVIDER: z.enum(['gemini', 'ollama']).default('ollama'),
+  DEFAULT_LLM_PROVIDER: z.enum(['gemini', 'ollama', 'openai']).default('ollama'),
   DEFAULT_VECTOR_STORE: z.enum(['qdrant', 'local']).default('qdrant'),
 
   // MongoDB Configuration
@@ -18,6 +18,12 @@ const envSchema = z.object({
   GEMINI_API_KEY: z.string().optional().default(''),
   GEMINI_CHAT_MODEL: z.string().default('gemini-1.5-flash'),
   GEMINI_EMBED_MODEL: z.string().default('text-embedding-004'),
+
+  // OpenAI
+  OPENAI_API_KEY: z.string().optional().default(''),
+  OPENAI_BASE_URL: z.string().default('https://api.openai.com/v1'),
+  OPENAI_CHAT_MODEL: z.string().default('gpt-4o-mini'),
+  OPENAI_EMBED_MODEL: z.string().default('text-embedding-3-small'),
 
   // Ollama
   OLLAMA_BASE_URL: z.string().default('http://127.0.0.1:11434'),
@@ -86,6 +92,14 @@ export const appConfig = {
       baseUrl: raw.OLLAMA_BASE_URL,
       chatModel: raw.OLLAMA_CHAT_MODEL,
       embedModel: raw.OLLAMA_EMBED_MODEL,
+    },
+    openai: {
+      apiKey: raw.OPENAI_API_KEY,
+      baseUrl: raw.OPENAI_BASE_URL,
+      chatModel: raw.OPENAI_CHAT_MODEL,
+      embedModel: raw.OPENAI_EMBED_MODEL,
+      supportedChatModels: ['gpt-4o-mini', 'gpt-4o', 'o1-mini'],
+      supportedEmbedModels: ['text-embedding-3-small', 'text-embedding-3-large'],
     },
   },
 
