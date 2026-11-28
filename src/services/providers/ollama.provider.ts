@@ -94,7 +94,8 @@ export class OllamaLLMProvider implements LLMProvider {
 
     const userPrompt = `=== CONTEXT ===\n${context}\n===============\n\nUser Question: ${prompt}\n\nPlease provide a clear, accurate response based solely on the context above.`;
 
-    const timeoutMs = appConfig.server.isTest ? 2500 : 120000;
+    // Allow ample time for local CPU model prompt evaluation (e.g., Llama 3.2 on CPU can take 2-3 mins for ~1200 context tokens)
+    const timeoutMs = appConfig.server.isTest ? 2500 : 360000;
 
     try {
       const stream = await Promise.race([
