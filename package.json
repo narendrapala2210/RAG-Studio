@@ -23,7 +23,10 @@
     "redis:up": "docker-compose up -d redis",
     "redis:down": "docker-compose stop redis",
     "qdrant:up": "docker-compose up -d qdrant",
-    "qdrant:down": "docker-compose stop qdrant"
+    "qdrant:down": "docker-compose stop qdrant",
+    "docker:build": "docker compose build",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down"
   },
   "keywords": [],
   "author": "Narendra",
@@ -55,6 +58,7 @@
     "@types/node": "^26.6.11",
     "@types/pdf-parse": "^1.1.5",
     "@types/supertest": "^7.2.1",
+    "esbuild": "^0.28.2",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

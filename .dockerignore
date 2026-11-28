@@ -1,0 +1,14 @@
+node_modules
+dist
+uploads/*
+!uploads/.gitkeep
+data/*
+!data/.gitkeep
+.git
+.gitignore
+.env
+.env.local
+tests
+coverage
+*.log
+.system_generated
