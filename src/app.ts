@@ -1,5 +1,6 @@
 import cors from 'cors';
 import express, { Express, NextFunction, Request, Response } from 'express';
+import helmet from 'helmet';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appConfig, checkRedisHealth } from './config';
@@ -17,12 +18,40 @@ const publicPath = path.resolve(__dirname, '../public');
 export function createApp(): Express {
   const app = express();
 
-  // Basic security and parsing middlewares
+  // 1. Production HTTP Security Headers (CSP, HSTS, X-Frame-Options, X-Content-Type-Options)
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "'unsafe-inline'"],
+          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+          imgSrc: ["'self'", 'data:', 'blob:'],
+          connectSrc: ["'self'"],
+        },
+      },
+      crossOriginEmbedderPolicy: false,
+    })
+  );
+
+  // 2. Production CORS with configurable domain whitelist
+  const allowed = appConfig.server.allowedOrigins;
   app.use(
     cors({
-      origin: '*',
+      origin:
+        allowed === '*'
+          ? '*'
+          : (origin, callback) => {
+              if (!origin || (Array.isArray(allowed) && allowed.includes(origin))) {
+                callback(null, true);
+              } else {
+                callback(new Error(`CORS origin '${origin}' not allowed by security policy.`));
+              }
+            },
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization', 'x-user-id'],
+      credentials: true,
     })
   );
   app.use(express.json({ limit: '15mb' }));

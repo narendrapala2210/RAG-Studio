@@ -6,6 +6,7 @@ dotenv.config();
 const envSchema = z.object({
   PORT: z.coerce.number().default(3000),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  CORS_ALLOWED_ORIGINS: z.string().default('*'),
 
   // Defaults
   DEFAULT_LLM_PROVIDER: z.enum(['gemini', 'ollama', 'openai']).default('ollama'),
@@ -71,6 +72,10 @@ export const appConfig = {
     isProduction: raw.NODE_ENV === 'production',
     isDevelopment: raw.NODE_ENV === 'development',
     isTest: raw.NODE_ENV === 'test',
+    allowedOrigins:
+      raw.CORS_ALLOWED_ORIGINS === '*'
+        ? '*'
+        : raw.CORS_ALLOWED_ORIGINS.split(',').map((o) => o.trim()),
   },
 
   defaults: {

@@ -37,9 +37,20 @@ const storage = multer.diskStorage({
   },
 });
 
+const ALLOWED_EXTENSIONS = new Set(['.pdf', '.txt', '.md', '.markdown', '.json', '.csv']);
+
 const upload = multer({
   storage,
   limits: { fileSize: 25 * 1024 * 1024 }, // 25 MB limit
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (!ALLOWED_EXTENSIONS.has(ext)) {
+      return cb(
+        new Error(`File extension '${ext}' is not permitted. Allowed: .pdf, .txt, .md, .json, .csv`)
+      );
+    }
+    cb(null, true);
+  },
 });
 
 // Rate limiters

@@ -3,10 +3,32 @@ import { app } from './app';
 import { appConfig, checkRedisHealth } from './config';
 import { createBullBoardDashboard } from './dashboard';
 import { checkMongoHealth, connectMongo, disconnectMongo } from './infrastructure';
+import { cryptoService } from './services/auth';
 import { startWorkers } from './workers';
 
 let server: http.Server | null = null;
 let isShuttingDown = false;
+
+/**
+ * Admin authentication guard for Bull-Board dashboard
+ */
+const adminQueueAuth = (req: any, res: any, next: any) => {
+  // Allow unauthenticated local dev when auth is not strictly required
+  if (!appConfig.auth.requireAuth) {
+    return next();
+  }
+  const authHeader = req.headers.authorization;
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : (req.query.token as string);
+  if (!token) {
+    res.setHeader('WWW-Authenticate', 'Bearer');
+    return res.status(401).send('Unauthorized: Admin authorization token required to access queue dashboard.');
+  }
+  const payload = cryptoService.verifyToken(token);
+  if (!payload || payload.role !== 'admin') {
+    return res.status(403).send('Forbidden: Admin role required to access queue dashboard.');
+  }
+  next();
+};
 
 /**
  * Boots the HTTP server and initializes infrastructure services (MongoDB, Redis, BullMQ, Bull-Board)
@@ -31,7 +53,7 @@ export async function startServer(): Promise<http.Server> {
   if (redisHealth.ok) {
     try {
       const bullBoardRouter = createBullBoardDashboard();
-      app.use('/admin/queues', bullBoardRouter);
+      app.use('/admin/queues', adminQueueAuth, bullBoardRouter);
       console.log(` 📊 BullMQ Queue Dashboard: http://localhost:${PORT}/admin/queues`);
     } catch (err: any) {
       console.warn('[Bull-Board] Failed to mount dashboard:', err.message);
