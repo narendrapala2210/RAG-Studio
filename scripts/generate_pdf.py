@@ -53,7 +53,7 @@ class NumberedCanvas(canvas.Canvas):
             # Footer
             self.setFont("Helvetica", 8)
             self.setFillColor(colors.HexColor("#64748b"))
-            self.drawString(54, 32, "NARVEX RAG Studio © 2026  •  Confidential & Enterprise Ready")
+            self.drawString(54, 32, "Enterprise RAG Studio © 2026  •  Confidential & Enterprise Ready")
             page_str = f"Page {self._pageNumber} of {page_count}"
             self.drawRightString(letter[0] - 54, 32, page_str)
 
@@ -216,7 +216,7 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
 
     # ==================== COVER PAGE ====================
     story.append(Spacer(1, 40))
-    story.append(Paragraph("NARVEX ENTERPRISE SYSTEMS", ParagraphStyle('SubHeader', fontName='Helvetica-Bold', fontSize=11, textColor=accent_color, spaceAfter=8)))
+    story.append(Paragraph("ENTERPRISE PRODUCTION SYSTEMS", ParagraphStyle('SubHeader', fontName='Helvetica-Bold', fontSize=11, textColor=accent_color, spaceAfter=8)))
     story.append(Paragraph("Multi-Provider Enterprise RAG Platform", title_style))
     story.append(Paragraph("Comprehensive User Manual & Operations Architecture Guide", subtitle_style))
     story.append(Spacer(1, 15))
@@ -614,7 +614,7 @@ def create_user_manual_pdf(output_filename="USER_MANUAL.pdf"):
     story.append(Spacer(1, 14))
     author_signoff = Paragraph(
         "<b>Multi-Provider Enterprise RAG Platform</b><br/>"
-        "<i>Authored by Narendra  |  NARVEX Studio  |  November 2026</i>",
+        "<i>Authored by Narendra  |  Enterprise RAG Studio  |  November 2026</i>",
         ParagraphStyle('Signoff', parent=body_style, alignment=1, textColor=secondary_color)
     )
     story.append(author_signoff)

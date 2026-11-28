@@ -2,7 +2,7 @@
 ## Comprehensive User Manual & Operations Guide
 
 **Author:** Narendra  
-**System:** NARVEX Multi-Provider Enterprise RAG Studio  
+**System:** Multi-Provider Enterprise RAG Studio  
 **Version:** 1.0.0 (Production Grade)  
 **Date:** November 2026  
 **License:** Enterprise / MIT  
@@ -134,7 +134,7 @@ The platform enforces strict multi-tenant boundary isolation. Every document, ve
    ```json
    {
      "username": "narendra_admin",
-     "email": "narendra@narvex.com",
+     "email": "narendra@example.com",
      "password": "StrongPassword123!",
      "displayName": "Narendra"
    }
@@ -159,7 +159,7 @@ The platform enforces strict multi-tenant boundary isolation. Every document, ve
        "user": {
          "id": "usr_a1b2c3d4",
          "username": "narendra_admin",
-         "email": "narendra@narvex.com",
+         "email": "narendra@example.com",
          "role": "user"
        }
      }
@@ -337,4 +337,4 @@ npm run mongo:up
 ---
 
 **Multi-Provider Enterprise RAG Platform**  
-*Authored by Narendra | NARVEX Studio 2026*
+*Authored by Narendra | Enterprise RAG Studio 2026*
