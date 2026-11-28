@@ -1,5 +1,5 @@
-import { createChatWorker } from './chat.worker.js';
-import { createIngestionWorker } from './ingestion.worker.js';
+import { createChatWorker } from './chat.worker';
+import { createIngestionWorker } from './ingestion.worker';
 
 export function startWorkers() {
   console.log('⚡ Starting BullMQ background workers...');

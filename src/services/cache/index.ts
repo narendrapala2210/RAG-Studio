@@ -1,1 +1,1 @@
-export * from './query.cache.js';
+export * from './query.cache';

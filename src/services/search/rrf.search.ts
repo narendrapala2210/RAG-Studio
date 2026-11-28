@@ -1,4 +1,4 @@
-import { SearchResult } from '../../types/index.js';
+import { SearchResult } from '../../types';
 
 export interface RRFOptions {
   k?: number; // Smoothing constant (standard default: 60)

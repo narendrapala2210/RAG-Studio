@@ -1,1 +1,1 @@
-export * from './bull-board.dashboard.js';
+export * from './bull-board.dashboard';

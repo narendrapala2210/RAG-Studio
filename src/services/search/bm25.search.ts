@@ -1,4 +1,4 @@
-import { DocumentChunk, SearchResult } from '../../types/index.js';
+import { DocumentChunk, SearchResult } from '../../types';
 
 interface BM25Doc {
   chunk: DocumentChunk;

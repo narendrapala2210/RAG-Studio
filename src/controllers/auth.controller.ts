@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { z } from 'zod';
-import { cryptoService, userStore } from '../services/auth/index.js';
+import { cryptoService, userStore } from '../services/auth';
 
 const registerSchema = z.object({
   username: z

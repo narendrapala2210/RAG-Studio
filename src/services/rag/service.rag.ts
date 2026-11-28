@@ -1,12 +1,12 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
-import { appConfig } from '../../config/index.js';
-import { Citation, DocumentChunk, IngestionResult, SearchResult, UserContext } from '../../types/index.js';
-import { getEmbeddingProvider, getLLMProvider } from '../providers/index.js';
-import { getVectorStore } from '../vectorstore/index.js';
-import { chunkText, extractTextFromFile } from '../ingestion/index.js';
-import { bm25Service, reciprocalRankFusion } from '../search/index.js';
-import { queryCache } from '../cache/index.js';
+import { appConfig } from '../../config';
+import { Citation, DocumentChunk, IngestionResult, SearchResult, UserContext } from '../../types';
+import { getEmbeddingProvider, getLLMProvider } from '../providers';
+import { getVectorStore } from '../vectorstore';
+import { chunkText, extractTextFromFile } from '../ingestion';
+import { bm25Service, reciprocalRankFusion } from '../search';
+import { queryCache } from '../cache';
 
 export class RAGService {
   async ingestFile(

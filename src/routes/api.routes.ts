@@ -10,9 +10,9 @@ import {
   searchChunks,
   streamChat,
   uploadDocument,
-} from '../controllers/index.js';
-import { authContextMiddleware, createRateLimiter } from '../middleware/index.js';
-import authRouter from './auth.routes.js';
+} from '../controllers';
+import { authContextMiddleware, createRateLimiter } from '../middleware';
+import authRouter from './auth.routes';
 
 const router = express.Router();
 

@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { StorageService } from './interface.storage.js';
+import { StorageService } from './interface.storage';
 
 export class LocalStorageService implements StorageService {
   name = 'local-fs';

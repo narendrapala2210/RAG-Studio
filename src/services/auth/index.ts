@@ -1,2 +1,2 @@
-export * from './crypto.auth.js';
-export * from './user.auth.js';
+export * from './crypto.auth';
+export * from './user.auth';

@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
-import { appConfig } from '../config/index.js';
-import { cryptoService, JWTPayload } from '../services/auth/index.js';
-import { UserContext } from '../types/index.js';
+import { appConfig } from '../config';
+import { cryptoService, JWTPayload } from '../services/auth';
+import { UserContext } from '../types';
 
 declare global {
   namespace Express {

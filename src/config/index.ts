@@ -1,2 +1,2 @@
-export * from './app.config.js';
-export * from './redis.config.js';
+export * from './app.config';
+export * from './redis.config';

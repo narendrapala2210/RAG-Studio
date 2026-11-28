@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { checkRedisHealth, createRedisClient } from '../../config/index.js';
+import { checkRedisHealth, createRedisClient } from '../../config';
 
 export interface CachedResponse {
   answer: string;

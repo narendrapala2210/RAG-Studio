@@ -1,4 +1,4 @@
-import { DocumentChunk, SearchFilter, SearchResult } from '../../types/index.js';
+import { DocumentChunk, SearchFilter, SearchResult } from '../../types';
 
 export interface DocumentSummary {
   documentId: string;

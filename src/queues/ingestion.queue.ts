@@ -1,6 +1,6 @@
 import { Queue } from 'bullmq';
-import { redisOptions } from '../config/index.js';
-import { JOBS, QUEUES } from './constants.queue.js';
+import { redisOptions } from '../config';
+import { JOBS, QUEUES } from './constants.queue';
 
 export interface IngestionJobData {
   jobId: string;

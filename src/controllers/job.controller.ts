@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { getIngestionQueue } from '../queues/ingestion.queue.js';
+import { getIngestionQueue } from '../queues/ingestion.queue';
 
 export async function getJobStatus(req: Request, res: Response) {
   try {

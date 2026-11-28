@@ -2,8 +2,8 @@ import cors from 'cors';
 import express, { Express, NextFunction, Request, Response } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { appConfig } from './config/index.js';
-import { apiRouter } from './routes/index.js';
+import { appConfig } from './config';
+import { apiRouter } from './routes';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

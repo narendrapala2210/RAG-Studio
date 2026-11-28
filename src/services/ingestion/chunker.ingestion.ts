@@ -1,4 +1,4 @@
-import { DocumentChunk } from '../../types/index.js';
+import { DocumentChunk } from '../../types';
 
 export interface ChunkOptions {
   chunkSize?: number;

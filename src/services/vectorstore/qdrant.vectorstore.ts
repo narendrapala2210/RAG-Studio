@@ -1,7 +1,7 @@
 import { QdrantClient } from '@qdrant/js-client-rest';
-import { appConfig } from '../../config/index.js';
-import { DocumentChunk, SearchFilter, SearchResult } from '../../types/index.js';
-import { DocumentSummary, VectorStore } from './types.vectorstore.js';
+import { appConfig } from '../../config';
+import { DocumentChunk, SearchFilter, SearchResult } from '../../types';
+import { DocumentSummary, VectorStore } from './types.vectorstore';
 
 export class QdrantVectorStore implements VectorStore {
   name = 'qdrant';

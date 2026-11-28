@@ -1,2 +1,2 @@
-export * from './chunker.ingestion.js';
-export * from './extractor.ingestion.js';
+export * from './chunker.ingestion';
+export * from './extractor.ingestion';

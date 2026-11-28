@@ -1,6 +1,6 @@
 import express from 'express';
-import { getMe, login, logout, register } from '../controllers/index.js';
-import { authContextMiddleware, createRateLimiter } from '../middleware/index.js';
+import { getMe, login, logout, register } from '../controllers';
+import { authContextMiddleware, createRateLimiter } from '../middleware';
 
 const router = express.Router();
 

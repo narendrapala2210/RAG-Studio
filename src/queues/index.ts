@@ -1,3 +1,3 @@
-export * from './constants.queue.js';
-export * from './ingestion.queue.js';
-export * from './chat.queue.js';
+export * from './constants.queue';
+export * from './ingestion.queue';
+export * from './chat.queue';

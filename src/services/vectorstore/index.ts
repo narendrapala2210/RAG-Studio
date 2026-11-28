@@ -1,7 +1,7 @@
-import { appConfig } from '../../config/index.js';
-import { LocalVectorStore } from './local.vectorstore.js';
-import { QdrantVectorStore } from './qdrant.vectorstore.js';
-import type { VectorStore } from './types.vectorstore.js';
+import { appConfig } from '../../config';
+import { LocalVectorStore } from './local.vectorstore';
+import { QdrantVectorStore } from './qdrant.vectorstore';
+import type { VectorStore } from './types.vectorstore';
 
 const localStore = new LocalVectorStore();
 const qdrantStore = new QdrantVectorStore();

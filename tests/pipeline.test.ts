@@ -1,8 +1,8 @@
 import assert from 'node:assert';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { checkRedisHealth } from '../src/config/index.js';
-import { createRateLimiter } from '../src/middleware/index.js';
+import { checkRedisHealth } from '../src/config';
+import { createRateLimiter } from '../src/middleware';
 import {
   bm25Service,
   chunkText,
@@ -13,8 +13,8 @@ import {
   QdrantVectorStore,
   queryCache,
   reciprocalRankFusion,
-} from '../src/services/index.js';
-import { DocumentChunk, SearchResult } from '../src/types/index.js';
+} from '../src/services';
+import { DocumentChunk, SearchResult } from '../src/types';
 
 async function runTests() {
   console.log('🧪 Starting Automated RAG User Isolation Verification Tests...\n');

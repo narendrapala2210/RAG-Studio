@@ -1,2 +1,2 @@
-export * from './interface.storage.js';
-export * from './local.storage.js';
+export * from './interface.storage';
+export * from './local.storage';

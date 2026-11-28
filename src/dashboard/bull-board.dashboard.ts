@@ -1,8 +1,8 @@
 import { createBullBoard } from '@bull-board/api';
 import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
 import { ExpressAdapter } from '@bull-board/express';
-import { getChatQueue } from '../queues/chat.queue.js';
-import { getIngestionQueue } from '../queues/ingestion.queue.js';
+import { getChatQueue } from '../queues/chat.queue';
+import { getIngestionQueue } from '../queues/ingestion.queue';
 
 export function createBullBoardDashboard() {
   const serverAdapter = new ExpressAdapter();

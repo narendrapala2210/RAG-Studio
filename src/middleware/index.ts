@@ -1,2 +1,2 @@
-export * from './auth.middleware.js';
-export * from './rate-limiter.middleware.js';
+export * from './auth.middleware';
+export * from './rate-limiter.middleware';

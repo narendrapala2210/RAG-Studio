@@ -1,6 +1,6 @@
 import { Ollama } from 'ollama';
-import { appConfig } from '../../config/index.js';
-import { EmbeddingProvider, LLMProvider } from './types.provider.js';
+import { appConfig } from '../../config';
+import { EmbeddingProvider, LLMProvider } from './types.provider';
 
 export class OllamaEmbeddingProvider implements EmbeddingProvider {
   name = 'ollama';

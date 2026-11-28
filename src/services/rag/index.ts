@@ -1,1 +1,1 @@
-export * from './service.rag.js';
+export * from './service.rag';

@@ -1,2 +1,2 @@
-export * from './bm25.search.js';
-export * from './rrf.search.js';
+export * from './bm25.search';
+export * from './rrf.search';

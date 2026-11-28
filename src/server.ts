@@ -1,8 +1,8 @@
 import http from 'node:http';
-import { app } from './app.js';
-import { appConfig, checkRedisHealth } from './config/index.js';
-import { createBullBoardDashboard } from './dashboard/index.js';
-import { startWorkers } from './workers/index.js';
+import { app } from './app';
+import { appConfig, checkRedisHealth } from './config';
+import { createBullBoardDashboard } from './dashboard';
+import { startWorkers } from './workers';
 
 let server: http.Server | null = null;
 let isShuttingDown = false;
